@@ -126,7 +126,6 @@ Extend Class KAI_BaseTurret
 		Return KAI_NPCRefire (Chance,AbortState,DontFaceTarget,RetargetCheckChance,RetargetCheckFlags,FOV,TurretAimPos);
 	}
 	
-	//TODO: Replace this with LookForEnemiesEx().
 	//This function can be used by turrets to make them able to pick different targets from their master, instead of chasing or firing at the same target.
 	//Avoid: The actor to avoid targeting.
 	//Origin: Specifies the actor the search starts around.
@@ -134,48 +133,36 @@ Extend Class KAI_BaseTurret
 	/*MinAlternateTargetRange: How far the new target must be from the actor that must be avoided. A value of 0 or less makes it just randomly
 	pick one of the target candidates. If there is no other target that is further than MinAlternateTargetRange from the actor to avoid, then it picks the
 	last target candidate left in the array.*/
-	Actor PickDifferentTarget (Actor Avoid, Actor Origin, Double CheckRange, Double MinAlternateTargetRange = -1)
+	//NoCustomHostileCheck: Don't additionally run IsActorHostile(), way cheaper by skipping the virtual calls and extra array iterations.
+	Actor PickDifferentTarget (Actor Avoid, Actor Origin, Double CheckRange, Double MinAlternateTargetRange = -1, Bool NoCustomHostileCheck = False)
 	{
 		If (!Avoid || !CheckRange) Return Null;
 		
 		Array <Actor> TargetList;
 		
-		BlockThingsIterator EnemyFinder = BlockThingsIterator.Create (Origin,CheckRange);
+		LookForEnemiesEx (TargetList,CheckRange);
 		
-		CheckRange *= CheckRange; //Do the multiplication for Distance3DSquared only once.
-		
-		While (EnemyFinder.Next())
-		{
-			Actor Mobj = EnemyFinder.Thing;
-			
-			If (!Mobj || Mobj == Avoid) Continue; //AVOID THIS TARGET.
-			
-			If (Mobj.bDormant || IsInanimateObject (Mobj)) Continue; //Don't attack dormant or inanimate object actors.
-			
-			If (!CanBeTargeted(Self, Mobj)) Continue; //Can't be targeted. (Duh)
-			
-			If (IsDead (Mobj)) Continue; //Is dead (Duuuuuuuuuuh)
-			
-			If (Origin.Distance3DSquared(Mobj) > CheckRange) Continue; //Too out of reach.
-			
-			If (!IsActorHostile (Mobj)) Continue; //Actor isn't hostile.
-			
-			If (!CheckSight(Mobj)) Continue; //Actor is not visible.
-			
-			TargetList.Push(Mobj); //Actor passed the checks, put it on the list of candidates.
-		}
-		
-		//If no target was found at all.
+		//No target was found at all.
 		If (!TargetList.Size()) Return Null;
 		
 		//The minimum distance the new target must have from the actor to avoid is zero, so just pick a random potential target that was found.
-		If (MinAlternateTargetRange <= 0) Return TargetList[Random(0,TargetList.Size()-1)];
+		If (NoCustomHostileCheck && MinAlternateTargetRange <= 0) Return TargetList[Random(0,TargetList.Size()-1)];
 		
 		For (Int I = 0; I < TargetList.Size(); I++)
 		{
-			If (I == TargetList.Size()-1) Return TargetList[I]; //No target that is further than the actor to avoid, so return the last candidate left.
+			If (I == TargetList.Size()-1)
+			{
+				//No target that is further than the actor to avoid, so return the last candidate left.
+				If (NoCustomHostileCheck)
+					Return TargetList[I];
+				Else If (!IsActorHostile (TargetList[I]))
+					Return Null; //Or nothing if NOBODY meets the virtual hostile check.
+			}
 			
-			If (TargetList[I].Distance3DSquared(Avoid) > MinAlternateTargetRange) Return TargetList[I]; //Candidate is too close to the actor to avoid.
+			//Candidate is what we should avoid, or is too close to the actor to avoid, or doesn't meet custom hostility criteria.
+			If (TargetList[I] != Avoid &&
+			TargetList[I].Distance3DSquared(Avoid) >= MinAlternateTargetRange*MinAlternateTargetRange &&
+			IsActorHostile(TargetList[I])) Return TargetList[I];
 			Else {} //Found a potential target that is far enough away from the actor that must be avoided.
 		}
 		

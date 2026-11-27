@@ -132,7 +132,7 @@ Extend Class KAI_Actor
 	
 	//IDEA: Actually integrate some KAI features into this generic function, whatever I CAN reasonably integrate into one function.
 	//MAYBE having KAI_Humanoid callers able to run up to and use emplacements.
-	//TODO: Make flyers fly to the middle of the target, and maybe also give them a minimum height property so they can try to stay off the ground actively.
+	//TODO: Maybe  give flyers a minimum height property so they can try to stay off the ground actively.
 	
 	//Basic generic chase function for making NPCs go up to their target pointer and attack it. Literally just A_Chase() lite.
 	//Melee: An arbitrary state override to go to for melee attacks.
@@ -277,8 +277,11 @@ Extend Class KAI_Actor
 			
 			If (!MovedAlready && Target)
 			{
+				Vector3 To = Target.Pos;
+				If (KMT & KMT_3D) To = To.PlusZ(Target.Height/2); //Fly to target center.
+				
 				If (!RunAway)
-					KAI_MoveTowards (Target.Pos,Extra.DetourFactor,Extra.AngleLimit,Flags,KMT,Extra.PitchLimit);
+					KAI_MoveTowards (To,Extra.DetourFactor,Extra.AngleLimit,Flags,KMT,Extra.PitchLimit);
 				//Running away from something, this is fully customizable, including being able to pass parameters for AvoidObstacles(3D) and CheckCorners(3D).
 				Else
 					KAI_MoveAway (Target,Extra.Attempts,Extra.RunRad,Extra.MaxSteps,Extra.DetourFactor,Extra.AngleLimit,Flags,KMT,Extra.KMAFlags,extraparams:Extra);
@@ -1782,7 +1785,6 @@ Extend Class KAI_Actor
 		RVHF_STRONGERHULL			= 1 << 3, //Retarget the hull if it is stronger (Healthier) than the turret.
 	}
 	
-	//TODO: Add a check where even if any of these retarget conditions are met, the caller will not retarget if the hull is not actually hittable or visible. i.e out of melee range
 	//Makes NPCs target the hulls of vehicles instead of their turrets' under certain conditions:
 	//If the turret has bTransferDamage and is smaller than the vehicle it's attached to. Since attacking the turret only harms the vehicle, might as well shoot the bigger hull instead.
 	//If the hulls' health is less than the health of the turret being targeted. Would be quicker to kill the vehicle than the turret.
@@ -1794,31 +1796,40 @@ Extend Class KAI_Actor
 		//Turret must be attached on a vehicle to actually retarget.
 		If (Target Is "KAI_BaseTurret" && Target.Master)
 		{
+			If (!RVH_ValidHull (Target.Master)) //Switching to hull currently pointless.
+				Return False;
+			
 			//If the damage that the targeted turret takes is transfered to the vehicle anyway (bTransferDamage).
-			If (!(Flags & RVHF_NOTRANSFERDAMAGECHECK) && KAI_BaseTurret(Target).bTransferDamage)
+			If (!(Flags & RVHF_NOTRANSFERDAMAGECHECK) && KAI_BaseTurret(Target).bTransferDamage && RVH_ValidHull (Target.Master))
 			{
 				Let SelfVeh = KAI_BaseVehicle (Target.Master);
 				//And the vehicle the turret is attached to is overall bigger than the turret.
-				If (SelfVeh && SelfVeh.Turret && Target.Master.Radius > SelfVeh.Turret.Radius && Target.Master.Height > SelfVeh.Turret.Height)
+				If (SelfVeh && SelfVeh.Turret && Target.Master.Radius > SelfVeh.Turret.Radius && Target.Master.Height > SelfVeh.Turret.Height && RVH_ValidHull (Target.Master))
 				{
 					If (!(Flags & RVHF_NOTARGETCHANGE)) Target = Target.Master; //Then target the vehicle the turret is attached to.
 					Return True;
 				}
 			}
-			//If the turret doesn't have bTransferDamage, and it's health is higher than the hulls'.
-			If (!(Flags & RVHF_NOWEAKHULLCHECK) && !KAI_BaseTurret(Target).bTransferDamage && Target.Master.Health < (Target.Health*0.8))
+			//If the turret doesn't have bTransferDamage, and its health is higher than the hulls'.
+			If (!(Flags & RVHF_NOWEAKHULLCHECK) && !KAI_BaseTurret(Target).bTransferDamage && Target.Master.Health < (Target.Health*0.8) && RVH_ValidHull (Target.Master))
 			{
 				If (!(Flags & RVHF_NOTARGETCHANGE)) Target = Target.Master;
 				Return True;
 			}
 			//Target the hull if it's stronger than the turret, basically targeting the strongest part of the vehicle.
-			If (Flags & RVHF_STRONGERHULL && Target.Master.Health > Target.Health)
+			If (Flags & RVHF_STRONGERHULL && Target.Master.Health > Target.Health && RVH_ValidHull (Target.Master))
 			{
 				If (!(Flags & RVHF_NOTARGETCHANGE)) Target = Target.Master;
 				Return True;
 			}
 		}
 		Return False;
+	}
+	
+	//Can we even hit the hull (or having hitting it do anything)?
+	Protected Bool RVH_ValidHull (Actor Veh)
+	{
+		Return (!IsIndestructible (Actor(Veh)) && Distance3DSquared (Actor(Veh)) <= MaxTargetRange*MaxTargetRange && CheckSight (Actor(Veh),SF_IGNOREWATERBOUNDARY));
 	}
 	
 	//Does exactly what it says, finds the nearest enemy that can be targeted and is visible, and returns a pointer to it.

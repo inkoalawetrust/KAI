@@ -6,6 +6,10 @@ Class KAI_NPCGroup Play
 	Mixin KAI_CheckFunctions;
 	KAI_EventHandler Handler;
 	
+	Private /*<== sudo winget opsec*/ Int GroupKey; //Entry of the group in the NPCGroups map.
+	Void SetGroupKey (Int GKey) {GroupKey = GKey;}
+	Int GetGroupKey() {Return GroupKey;}
+	
 	String GroupName; //The name of the group. Doesn't do anything on its' own.
 	Array<Actor> Members; //The groups' members. If the group is emtpy, the janitor in KAI_EventHandler removes it.
 	Actor Leader; //The head honcho of the group. Should be in the Members list too. Can be any actor, mainly in case a player is leading NPCs around or something.
@@ -221,7 +225,7 @@ Class KAI_NPCGroup Play
 		
 		Group.Handler.AddNPCGroup(Group); //Add group to group map.
 		Group.PostInitialize(); //Call any custom initialization code.
-		If (KAI_DebugPrintMessages) Console.Printf ("KAI_NPCGroup.CreateGroup(): Made group %p with leader %p and %d members",Group,Group.Leader,Group.Members.Size());
+		If (KAI_DebugPrintMessages) Console.Printf ("KAI_NPCGroup.CreateGroup(): Made group %p (Group key %d) with leader %p and %d members",Group,Group.GetGroupKey(),Group.Leader,Group.Members.Size());
 		
 		Return Group; //Return our new group.
 	}
@@ -311,10 +315,21 @@ Class KAI_NPCGroup Play
 		If (!Handler) Handler = KAI_EventHandler(EventHandler.Find("KAI_EventHandler"));
 		If (!Handler) Return; //No library handler found ? What the fuck ?
 		
-		ForEach (K, V : Handler.NPCGroups) //Remove self from group map.
+		If (Handler.FindNPCGroupByID(GroupKey) == Self) //Use our key to find and remove ourselves. Just in case the key returns the wrong group.
 		{
-			If (V == Self)
-				Handler.NPCGroups.Remove(K);
+			Handler.NPCGroups.Remove(GroupKey);
+			Return;
+		}
+		Else //Uh oh, our key is wrong, time to find ourselves manually.
+		{
+			ForEach (K, V : Handler.NPCGroups) //Fallback to finding yourself in the group map.
+			{
+				If (V == Self)
+				{
+					Handler.NPCGroups.Remove(K);
+					Break;
+				}
+			}
 		}
 	}
 	

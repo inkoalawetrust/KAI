@@ -676,7 +676,7 @@ Class KAI_EventHandler : EventHandler
 				
 				KAI_NPCGroup.FindGroupsImIn (MoFind.HitActor,GroupList);
 				
-				Console.Printf ("\c[Green]KAI_GetTargetGroups: Printing info of all the groups %p is in",MoFind.HitActor);
+				Console.Printf ("\c[Green]KAI_GetTargetGroups: Printing info of all the groups %p (%s) is in",MoFind.HitActor,MoFind.HitActor.GetClassName());
 				Int GroupNum = -1;
 				ForEach (CurGroup : GroupList)
 				{
@@ -840,7 +840,7 @@ Class KAI_EventHandler : EventHandler
 				If (K)
 				{
 					If (KAI_DebugPrintMessages) Console.Printf ("NPC group janitor: Removed group with no members");
-					Let EmptyGroup = NPCGroups.GetIfExists(K);
+					Let EmptyGroup = FindNPCGroupByID(K);
 					If (EmptyGroup) EmptyGroup.Destroy(); //Destroy empty group.
 					NPCGroups.Remove(K);
 				}
@@ -852,7 +852,7 @@ Class KAI_EventHandler : EventHandler
 	//Add an NPC group to NPCGroups. THIS ASSUMES IT'S NOT IN ALREADY !
 	Bool AddNPCGroup (KAI_NPCGroup Group) Const
 	{
-		If (!Group)
+		If (!Group || Group.GetGroupKey() != 0) //No group. Or it's a group that already has a key AKA on the list already.
 			Return False;
 		
 		Int ID;
@@ -861,15 +861,16 @@ Class KAI_EventHandler : EventHandler
 		{
 			ID = Random (INT.MIN+1,INT.MAX-1);
 			
-			Used = NPCGroups.CheckKey(ID); //Random key already in use, try finding another one.
+			Used = (NPCGroups.CheckKey(ID) || ID == 0); //Random key already in use, or it's the reserved 0, try finding another one.
 			
-			If (!Used) //Found unused key, terminate.
+			If (!Used) //Found unused/reserved key, terminate.
 				Break;
 		}
-		If (Used) //The code tried 32 times to find an unused key and failed, either RNGesus was extraordinarily punishing or there's somehow over 1 billion groups.
+		If (Used) //The code tried 32 times to find an unused key and failed, either RNGesus was extraordinarily punishing or there's somehow over 4 billion groups.
 			Return False;
 		
 		NPCGroups.Insert (ID,Group);
+		Group.SetGroupKey(ID); //Cache entry on the map.
 		Return True;
 	}
 	
@@ -895,7 +896,7 @@ Class KAI_EventHandler : EventHandler
 		Return Groups.Size();
 	}
 	
-	//Handle the occurance of an event involving an NPC group and its' individual members.
+	//Handle the occurance of an event involving an NPC group and its individual members.
 	Void NPCGroupEventHandler (Int EventType, Actor Affected)
 	{
 		If (EventType == KAI_NPCGroup.GRPEVNT_NONE || !Affected)

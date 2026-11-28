@@ -455,6 +455,58 @@ Mixin Class KAI_CheckFunctions
 		}
 		Return False;
 	}
+	
+	Enum KAI_RoughDamTypes
+	{
+		DAM_EXPLOSIONS, //Every way of saying "this goes kaboom".
+		DAM_HOT, //SUPER HOT
+		DAM_MELEES, //Various types of mano-a-mano damage types.
+		DAM_ENERGY, //Set phasers to stun, Scotty.
+		DAM_BALLISTIC, //GRUG THROW LEAD.
+		DAM_SCIFI, //Exotic weapons (as of late 2026)
+		DAM_MEDIEVALMELEE, //Swords, spears, maces, etc
+		DAM_MEDIEVALRANGE, //Bows, javelins, slings, ballistas, basically anything before Chinese emperors started snorted gunpowder.
+		DAM_COLD, //Bing chilling
+		DAM_TOXIC, //Twitter damage
+		DAM_ENVIRONMENT, //Organically sourced damage.
+		DAM_SPECIAL, //Unique damage types.
+	}
+	
+	//Return if the specified damage type matches with certain sets of generic damage types. i.e returning true if "ExplosiveImpact" is some kind of explosion damage/death type
+	//MAYDO: Should probably just replace the checks with static array checks instead, to make it more easily modifiable.
+	Bool IsRoughDamageType (Name Dmg, KAI_RoughDamTypes RoughType)
+	{
+		Switch (RoughType)
+		{
+			Case DAM_EXPLOSIONS:
+				Return (Dmg == 'Explosion' || Dmg == 'Explosive' || Dmg == 'ExplosiveImpact' || Dmg == 'Blast' || Dmg == 'Kaboom' || Dmg == 'Boom' || Dmg == 'Grenade' || Dmg == 'Explode' || Dmg == 'Rocket');
+			Case DAM_HOT:
+				Return (Dmg == 'Fire' || Dmg == 'Melt' || Dmg == 'Burn' || Dmg == 'Lava' || Dmg == 'Inferno' || Dmg == 'Incinerate' || Dmg == 'Incineration' || Dmg == 'Immolation' || Dmg == 'Immolate' || Dmg == 'Flame' || Dmg == 'Flames' || Dmg == 'Hot' || Dmg == 'Hellfire' || Dmg == 'Fireball');
+			Case DAM_MELEES:
+				Return (Dmg == 'Melee' || Dmg == 'Saw' || Dmg == 'Impale' || Dmg == 'Crush' || Dmg == 'Crash' || Dmg == 'Chainsaw' || Dmg == 'Fist' || Dmg == 'Punch' || Dmg == 'Kick' || Dmg == 'Headbutt' || Dmg == 'Punt' || Dmg == 'Ram' || Dmg == 'Bashing' || Dmg == 'Claws' || Dmg == 'Knife' || Dmg == 'Stomp' || Dmg == 'Trample');
+			Case DAM_ENERGY:
+				Return (Dmg == 'Plasma' || Dmg == 'Electric' || Dmg == 'Electricity' || Dmg == 'Electrocute' || Dmg == 'Electrocution' || Dmg == 'Zap' || Dmg == 'Laser' || Dmg == 'Beam' || Dmg == 'ParticleBeam' || Dmg == 'Disintegrate' || Dmg == 'Electrical' || Dmg == 'Lightning' || Dmg == 'Shock' || Dmg == 'Tesla' || Dmg == 'Pulse');
+			Case DAM_BALLISTIC:
+				Return (Dmg == 'Shotgun' || Dmg == 'Bullet' || Dmg == 'Shrapnel' || Dmg == 'Chaingun' || Dmg == 'Hitscan' || Dmg == 'Piercing' || Dmg == 'Rifle' || Dmg == 'Pellet' || Dmg == 'SSG' || Dmg == 'Minigun' || Dmg == 'Nail');
+			Case DAM_SCIFI:
+				Return (Dmg == 'Railgun' || Dmg == 'Coilgun' || Dmg == 'Raygun' || Dmg == 'Laser' || Dmg == 'BFG' || Dmg == 'BFGSplash');
+			Case DAM_MEDIEVALMELEE:
+				Return (Dmg == 'Mace' || Dmg == 'Spear' || Dmg == 'Sword' || Dmg == 'Stab' || Dmg == 'Slash' || Dmg == 'Cut' || Dmg == 'Cutting' || Dmg == 'Slashing');
+			Case DAM_MEDIEVALRANGE:
+				Return (Dmg == 'Javelin' || Dmg == 'Bow' || Dmg == 'Arrow' || Dmg == 'Sling' || Dmg == 'Slingshot' || Dmg == 'Ballista' || Dmg == 'Catapult');
+			Case DAM_COLD:
+				Return (Dmg == 'Ice' || Dmg == 'Cold' || Dmg == 'Frost' || Dmg == 'Freeze');
+			Case DAM_TOXIC:
+				Return (Dmg == 'Poison' || Dmg == 'PoisonCloud' || Dmg == 'Slime' || Dmg == 'Acid' || Dmg == 'Toxic' || Dmg == 'Radiation' || Dmg == 'Rads' || Dmg == 'Spores' || Dmg == 'Twitter');
+			Case DAM_ENVIRONMENT:
+				Return (Dmg == 'Crush' || Dmg == 'Falling' || Dmg == 'Drowning' || Dmg == 'Slime' || Dmg == 'Telefrag' || Dmg == 'Exit');
+			Case DAM_SPECIAL:
+				Return (Dmg == 'Massacre' || Dmg == 'Extreme' || Dmg == 'InstantDeath' || Dmg == 'Suicide' || Dmg == 'DrainLife');
+			Default:
+				Return False;
+		}
+		Return False;
+	}
 }
 
 //This is the base class for making custom LineTracer-based line of fire checks for actors.

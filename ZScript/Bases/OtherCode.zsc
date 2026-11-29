@@ -466,6 +466,7 @@ Mixin Class KAI_CheckFunctions
 		DAM_SCIFI, //Exotic weapons (as of late 2026)
 		DAM_MEDIEVALMELEE, //Swords, spears, maces, etc
 		DAM_MEDIEVALRANGE, //Bows, javelins, slings, ballistas, basically anything before Chinese emperors started snorted gunpowder.
+		DAM_MAGIC, //Testicular torsion spells
 		DAM_COLD, //Bing chilling
 		DAM_TOXIC, //Twitter damage
 		DAM_ENVIRONMENT, //Organically sourced damage.
@@ -489,17 +490,19 @@ Mixin Class KAI_CheckFunctions
 			Case DAM_BALLISTIC:
 				Return (Dmg == 'Shotgun' || Dmg == 'Bullet' || Dmg == 'Shrapnel' || Dmg == 'Chaingun' || Dmg == 'Hitscan' || Dmg == 'Piercing' || Dmg == 'Rifle' || Dmg == 'Pellet' || Dmg == 'SSG' || Dmg == 'Minigun' || Dmg == 'Nail');
 			Case DAM_SCIFI:
-				Return (Dmg == 'Railgun' || Dmg == 'Coilgun' || Dmg == 'Raygun' || Dmg == 'Laser' || Dmg == 'BFG' || Dmg == 'BFGSplash');
+				Return (Dmg == 'Railgun' || Dmg == 'Coilgun' || Dmg == 'Raygun' || Dmg == 'Laser' || Dmg == 'BFG' || Dmg == 'BFGSplash' || Dmg == 'Beam' || Dmg == 'ParticleBeam');
 			Case DAM_MEDIEVALMELEE:
 				Return (Dmg == 'Mace' || Dmg == 'Spear' || Dmg == 'Sword' || Dmg == 'Stab' || Dmg == 'Slash' || Dmg == 'Cut' || Dmg == 'Cutting' || Dmg == 'Slashing');
 			Case DAM_MEDIEVALRANGE:
-				Return (Dmg == 'Javelin' || Dmg == 'Bow' || Dmg == 'Arrow' || Dmg == 'Sling' || Dmg == 'Slingshot' || Dmg == 'Ballista' || Dmg == 'Catapult');
+				Return (Dmg == 'Javelin' || Dmg == 'Bow' || Dmg == 'Arrow' || Dmg == 'Sling' || Dmg == 'Crossbow' || Dmg == 'Slingshot' || Dmg == 'Ballista' || Dmg == 'Catapult');
+			Case DAM_MAGIC:
+				Return (Dmg == 'Fireball' || Dmg == 'DrainLife' || Dmg == 'Voodoo' || Dmg == 'Curse' || Dmg == 'Morph' || Dmg == 'Magic' || Dmg == 'Holy' || Dmg == 'Spell');
 			Case DAM_COLD:
-				Return (Dmg == 'Ice' || Dmg == 'Cold' || Dmg == 'Frost' || Dmg == 'Freeze');
+				Return (Dmg == 'Ice' || Dmg == 'Cold' || Dmg == 'Frost' || Dmg == 'Freeze' || Dmg == 'Frostbite' || Dmg == 'Blizzard');
 			Case DAM_TOXIC:
 				Return (Dmg == 'Poison' || Dmg == 'PoisonCloud' || Dmg == 'Slime' || Dmg == 'Acid' || Dmg == 'Toxic' || Dmg == 'Radiation' || Dmg == 'Rads' || Dmg == 'Spores' || Dmg == 'Twitter');
 			Case DAM_ENVIRONMENT:
-				Return (Dmg == 'Crush' || Dmg == 'Falling' || Dmg == 'Drowning' || Dmg == 'Slime' || Dmg == 'Telefrag' || Dmg == 'Exit');
+				Return (Dmg == 'Crush' || Dmg == 'Falling' || Dmg == 'Drowning' || Dmg == 'Slime' || Dmg == 'Telefrag' || Dmg == 'Exit' || Dmg == 'Quake' || Dmg == 'Earthquake' || Dmg == 'Blizzard' || Dmg == 'Wind');
 			Case DAM_SPECIAL:
 				Return (Dmg == 'Massacre' || Dmg == 'Extreme' || Dmg == 'InstantDeath' || Dmg == 'Suicide' || Dmg == 'DrainLife');
 			Default:

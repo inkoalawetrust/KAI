@@ -363,7 +363,7 @@ Class KAI_Actor : Actor Abstract
 	{
 		Return (Other.SpawnHealth() >= Amount || Other.Health >= Amount);
 	}
-	//TODO: Add readyweapon checks, like if the current player weapon is a BFG or explosive.
+	
 	//Tries to heuristically determine how dangerous another actor is. This is pretty hard to do universally. Since stuff like attacks can't be checked.
 	//Other: The actor to check.
 	//CheckPlayers: Should the checks factor in players too ? e.g counting players with god or buddha mode as THREAT_UNSTOPPABLE. Useful for say not having NPCs just run away from cheating players.
@@ -409,9 +409,21 @@ Class KAI_Actor : Actor Abstract
 		Else If (ThreatHealthCheck(Other,1000) && Other.bReflective && Other.bAimReflect)
 			Return THREAT_VERYDANGEROUS;
 		
-		//Players are automatically dangerous. Since they have a brain and are intelligent, unless they are me lmfao.
-		If (CheckPlayers && Other.Player && !(Other.Player.GetUsername() ~== "inkoalawetrust"))
-			Return THREAT_DANGEROUS;
+		
+		If (CheckPlayers && Other.Player)
+		{
+			If (Other.Player.ReadyWeapon) //Weapon checks.
+			{
+				If (Other.Player.ReadyWeapon.bBFG) //Player has a very just cause and a very, very large gun.
+					Return THREAT_SUPERDANGER;
+				If (Other.Player.ReadyWeapon.bExplosive) //Player has explosive weapon.
+					Return THREAT_VERYDANGEROUS;
+			}
+			//Players are automatically dangerous. Since they have a brain and are intelligent, unless they are me lmfao.
+			If (!(Other.Player.GetUsername() ~== "inkoalawetrust"))
+				Return THREAT_DANGEROUS;
+		}
+		
 		
 		//If the actor has 1000+ health. Or 500+ health and deflects projectiles, then it's dangerous.
 		If (ThreatHealthCheck(Other,1000) || ThreatHealthCheck(Other,500) && Other.bReflective)
@@ -515,6 +527,7 @@ Class KAI_Actor : Actor Abstract
 	Property FlightWrongDirFactor : FlightWrongDirFactor;
 	
 	//Deflection properties
+	//MAYDO: This deflection stuff could probably be made into a behavior like I want to do with the target tracking?
 	Int DeflectionChance;
 	Property DeflectionChance : DeflectionChance;
 	Double DeflectDamageFactor;

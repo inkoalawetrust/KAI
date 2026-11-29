@@ -132,7 +132,6 @@ Extend Class KAI_Actor
 	
 	//IDEA: Actually integrate some KAI features into this generic function, whatever I CAN reasonably integrate into one function.
 	//MAYBE having KAI_Humanoid callers able to run up to and use emplacements.
-	//TODO: Maybe  give flyers a minimum height property so they can try to stay off the ground actively.
 	
 	//Basic generic chase function for making NPCs go up to their target pointer and attack it. Literally just A_Chase() lite.
 	//Melee: An arbitrary state override to go to for melee attacks.
@@ -142,6 +141,8 @@ Extend Class KAI_Actor
 	//FlagsEx: The KAI_Chase flags to use.
 	//RetreatRange: If a powerful target (One with a threat level over the callers' ThreatLevelThreshod) is over this range, run away unless we're fearless.
 	//StrafeDist: Used by the Hexen strafe logic, the target must be at least this close for the NPC to strafe with CHF_FASTCHASE.
+	//Voice: The name of the voice pack the function should use, if any.
+	//Extra: Additional KAIMoveParams.
 	Void KAI_Chase (StateLabel Melee = Null, StateLabel Missile = Null, StateLabel Wait = Null, Int Flags = 0, KAIChaseFlags FlagsEx = 0, Double RetreatRange = 0, Double StrafeDist = 64*10, String Voice = "", KAIMoveParams Extra = Null)
 	{
 		//HACK: Pass default detail params.
@@ -320,8 +321,9 @@ Extend Class KAI_Actor
 	
 	//Makes the actor move towards the specified position.
 	//TODO:
-	//Add a check for if a vehicles' turret would collide with the next move. And probably find a way to call it recursively for turrets on turrets.
-	//One day I should probably add support for vanilla style 8-directional movement. Maybe even 16 angle movement.
+	//- Add a check for if a vehicles' turret would collide with the next move. And probably find a way to call it recursively for turrets on turrets.
+	//- One day I should probably add support for vanilla style 8-directional movement. Maybe even 16 angle movement.
+	
 	//CREDIT: Original 2D A_Chase-like movement written by Custodian (Beyond Sunset creator). Modified and expanded by me (inkoalawetrust).
 	//TargetPos: The position to move to.
 	//DetourFactor: How long the actor is allowed to move in a direction after hitting an obstacle, before heading straight for the target again.

@@ -530,37 +530,103 @@ Mixin Class KAI_CheckFunctions
 	}
 	
 	//Return if the specified damage type matches with certain sets of generic damage types. i.e returning true if "ExplosiveImpact" is some kind of explosion damage/death type
-	//MAYDO: Should probably just replace the checks with static array checks instead, to make it more easily modifiable.
 	Static ClearScope Bool IsRoughDamageType (Name Dmg, KAI_RoughDamTypes RoughType)
 	{
+		//Mucho texto
+		Static Const Name DAM_EXPLOSIONS_NAMES[] = {'Explosion','Explosive','ExplosiveImpact','Blast','Kaboom','Boom','Grenade','Explode','Rocket'};
+		Static Const Name DAM_HOT_NAMES[] = {'Fire','Melt','Burn','Lava','Inferno','Incinerate','Incineration','Immolation','Immolate','Flame','Flames','Hot','Hellfire','Fireball'};
+		Static Const Name DAM_MELEES_NAMES[] = {'Melee','Saw','Impale','Crush','Crash','Chainsaw','Fist','Punch','Kick','Headbutt','Punt','Ram','Bashing','Claws','Knife','Stomp','Trample'};
+		Static Const Name DAM_ENERGY_NAMES[] = {'Plasma','Electric','Electricity','Electrocute','Electrocution','Zap','Laser','Beam','ParticleBeam','Disintegrate','Electrical','Lightning','Shock','Tesla','Pulse'};
+		Static Const Name DAM_BALLISTIC_NAMES[] = {'Shotgun','Bullet','Shrapnel','Chaingun','Hitscan','Piercing','Rifle','Pellet','SSG','Minigun','Nail'};
+		Static Const Name DAM_SCIFI_NAMES[] = {'Railgun','Coilgun','Raygun','Laser','BFG','BFGSplash','Beam','ParticleBeam'};
+		Static Const Name DAM_MEDIEVALMELEE_NAMES[] = {'Mace','Spear','Sword','Stab','Slash','Cut','Cutting','Slashing'};
+		Static Const Name DAM_MEDIEVALRANGE_NAMES[] = {'Javelin','Bow','Arrow','Sling','Crossbow','Slingshot','Ballista','Catapult'};
+		Static Const Name DAM_MAGIC_NAMES[] = {'Fireball','DrainLife','Voodoo','Curse','Morph','Magic','Holy','Spell'};
+		Static Const Name DAM_COLD_NAMES[] = {'Ice','Cold','Frost','Freeze','Frostbite','Blizzard'};
+		Static Const Name DAM_TOXIC_NAMES[] = {'Poison','PoisonCloud','Slime','Acid','Toxic','Radiation','Rads','Spores','Twitter'};
+		Static Const Name DAM_ENVIRONMENT_NAMES[] = {'Crush','Falling','Drowning','Slime','Telefrag','Exit','Quake','Earthquake','Blizzard','Wind'};
+		Static Const Name DAM_SPECIAL_NAMES[] = {'Massacre','Extreme','InstantDeath','Suicide','DrainLife'};
+		
 		Switch (RoughType)
 		{
 			Case DAM_EXPLOSIONS:
-				Return (Dmg == 'Explosion' || Dmg == 'Explosive' || Dmg == 'ExplosiveImpact' || Dmg == 'Blast' || Dmg == 'Kaboom' || Dmg == 'Boom' || Dmg == 'Grenade' || Dmg == 'Explode' || Dmg == 'Rocket');
+				For (Int I = DAM_EXPLOSIONS_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_EXPLOSIONS_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_HOT:
-				Return (Dmg == 'Fire' || Dmg == 'Melt' || Dmg == 'Burn' || Dmg == 'Lava' || Dmg == 'Inferno' || Dmg == 'Incinerate' || Dmg == 'Incineration' || Dmg == 'Immolation' || Dmg == 'Immolate' || Dmg == 'Flame' || Dmg == 'Flames' || Dmg == 'Hot' || Dmg == 'Hellfire' || Dmg == 'Fireball');
+				For (Int I = DAM_HOT_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_HOT_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_MELEES:
-				Return (Dmg == 'Melee' || Dmg == 'Saw' || Dmg == 'Impale' || Dmg == 'Crush' || Dmg == 'Crash' || Dmg == 'Chainsaw' || Dmg == 'Fist' || Dmg == 'Punch' || Dmg == 'Kick' || Dmg == 'Headbutt' || Dmg == 'Punt' || Dmg == 'Ram' || Dmg == 'Bashing' || Dmg == 'Claws' || Dmg == 'Knife' || Dmg == 'Stomp' || Dmg == 'Trample');
+				For (Int I = DAM_MELEES_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_MELEES_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_ENERGY:
-				Return (Dmg == 'Plasma' || Dmg == 'Electric' || Dmg == 'Electricity' || Dmg == 'Electrocute' || Dmg == 'Electrocution' || Dmg == 'Zap' || Dmg == 'Laser' || Dmg == 'Beam' || Dmg == 'ParticleBeam' || Dmg == 'Disintegrate' || Dmg == 'Electrical' || Dmg == 'Lightning' || Dmg == 'Shock' || Dmg == 'Tesla' || Dmg == 'Pulse');
+				For (Int I = DAM_ENERGY_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_ENERGY_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_BALLISTIC:
-				Return (Dmg == 'Shotgun' || Dmg == 'Bullet' || Dmg == 'Shrapnel' || Dmg == 'Chaingun' || Dmg == 'Hitscan' || Dmg == 'Piercing' || Dmg == 'Rifle' || Dmg == 'Pellet' || Dmg == 'SSG' || Dmg == 'Minigun' || Dmg == 'Nail');
+				For (Int I = DAM_BALLISTIC_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_BALLISTIC_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_SCIFI:
-				Return (Dmg == 'Railgun' || Dmg == 'Coilgun' || Dmg == 'Raygun' || Dmg == 'Laser' || Dmg == 'BFG' || Dmg == 'BFGSplash' || Dmg == 'Beam' || Dmg == 'ParticleBeam');
+				For (Int I = DAM_SCIFI_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_SCIFI_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_MEDIEVALMELEE:
-				Return (Dmg == 'Mace' || Dmg == 'Spear' || Dmg == 'Sword' || Dmg == 'Stab' || Dmg == 'Slash' || Dmg == 'Cut' || Dmg == 'Cutting' || Dmg == 'Slashing');
+				For (Int I = DAM_MEDIEVALMELEE_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_MEDIEVALMELEE_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_MEDIEVALRANGE:
-				Return (Dmg == 'Javelin' || Dmg == 'Bow' || Dmg == 'Arrow' || Dmg == 'Sling' || Dmg == 'Crossbow' || Dmg == 'Slingshot' || Dmg == 'Ballista' || Dmg == 'Catapult');
+				For (Int I = DAM_MEDIEVALRANGE_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_MEDIEVALRANGE_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_MAGIC:
-				Return (Dmg == 'Fireball' || Dmg == 'DrainLife' || Dmg == 'Voodoo' || Dmg == 'Curse' || Dmg == 'Morph' || Dmg == 'Magic' || Dmg == 'Holy' || Dmg == 'Spell');
+				For (Int I = DAM_MAGIC_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_MAGIC_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_COLD:
-				Return (Dmg == 'Ice' || Dmg == 'Cold' || Dmg == 'Frost' || Dmg == 'Freeze' || Dmg == 'Frostbite' || Dmg == 'Blizzard');
+				For (Int I = DAM_COLD_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_COLD_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_TOXIC:
-				Return (Dmg == 'Poison' || Dmg == 'PoisonCloud' || Dmg == 'Slime' || Dmg == 'Acid' || Dmg == 'Toxic' || Dmg == 'Radiation' || Dmg == 'Rads' || Dmg == 'Spores' || Dmg == 'Twitter');
+				For (Int I = DAM_TOXIC_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_TOXIC_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_ENVIRONMENT:
-				Return (Dmg == 'Crush' || Dmg == 'Falling' || Dmg == 'Drowning' || Dmg == 'Slime' || Dmg == 'Telefrag' || Dmg == 'Exit' || Dmg == 'Quake' || Dmg == 'Earthquake' || Dmg == 'Blizzard' || Dmg == 'Wind');
+				For (Int I = DAM_ENVIRONMENT_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_ENVIRONMENT_NAMES[I] == Dmg)
+						Return True;
+				}
 			Case DAM_SPECIAL:
-				Return (Dmg == 'Massacre' || Dmg == 'Extreme' || Dmg == 'InstantDeath' || Dmg == 'Suicide' || Dmg == 'DrainLife');
+				For (Int I = DAM_SPECIAL_NAMES.Size()-1; 0 <= I; I--)
+				{
+					If (DAM_SPECIAL_NAMES[I] == Dmg)
+						Return True;
+				}
 			Default:
 				Return False;
 		}

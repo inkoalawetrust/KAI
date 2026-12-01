@@ -42,23 +42,25 @@ Maybe also add an OnBodyPartHit callback for projectiles to use. Such as to make
 //Behavior module ideas, for when that's FINALLY put into a goddamn release.
 	//Make a multi-target and priority queue system. Like, for having NPCs optionally target multiple enemies and sort them by some heuristic to focus on more than one target.
 	//Move over the target position tracking into its' own behavior.
-	//Make tracking for the last seen position of a target (Or multiple targets), for behaviors such as heading there and suppressive fire.
+	//Make a behavior for tracking where the target (or multiple targets) were last seen before going out of sight, for AI behaviors such as heading there and suppressive fire.
+	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
+	//Make the locational damage above into a behavior too probably lol.
 	
 //=====|Library structure|=====\\
 /*The most basic NPC class, all types are based on this, land/water/air vehicles, humanoids, flying creatures, you name it. 
 So, the code that is meant to be shared by all NPCs also goes here.*/
 #Include "ZScript/Bases/Base.zsc" //Base NPC/actor class
 #Include "ZScript/Bases/Projectile.zsc" //Base projectile class
-#Include "ZScript/Bases/AIFunctions.zsc"
-#Include "ZScript/Bases/OtherFunctions.zsc"
-#Include "ZScript/Bases/OtherCode.zsc"
+#Include "ZScript/Bases/AIFunctions.zsc" //Most of the AI behavior methods (vaguely defined).
+#Include "ZScript/Bases/OtherFunctions.zsc" 
+#Include "ZScript/Bases/OtherCode.zsc" //A bunch of math and general check functions, plus other useful objects like the generic LOF raycast.
 #Include "ZScript/Bases/Hazard.zsc" //Universal code for hazards, hazard zones, etc
 #Include "ZScript/Bases/Groups.zsc" //NPC group/squad handling.
 #Include "ZScript/Bases/Voices.zsc" //NPC voice system
 #Include "ZScript/Bases/SharedCode.zsc" //Mixins and shit.
 	
 	//The base *land* vehicle class. As of 8/4/2023, this basically a direct rip from a dev build of MVP 0.5.0.
-	//Any future vehicle types like air and water vehicles will be based on this.
+	//Any future vehicle types like air and water vehicles will be based on this base class.
 	#Include "ZScript/Bases/Vehicle/Base.zsc"
 	#Include "ZScript/Bases/Vehicle/BaseProp.zsc"
 	#Include "ZScript/Bases/Vehicle/CommonFunctions.zsc"

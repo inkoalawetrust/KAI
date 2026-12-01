@@ -425,35 +425,91 @@ Mixin Class KAI_CheckFunctions
 		Return Null;
 	}
 	
+	Enum IHS_Types //I Hate Sectors
+	{
+		IHS_SAFE = 0,
+		IHS_HURTFLOOR, //Normal Doom hurtfloor
+		IHS_HURTFLOORAIR, //The whole sector is harmful by having SECMF_HARMINAIR.
+		IHS_CEILCRUSH, //Crusher
+		IHS_GROUNDCRUSH, //Floor crusher
+		IHS_IN3DFLOOR, //Inside harmful 3D floor
+		IHS_MONSTERSLAYER, //Instant monster killer
+		IHS_ON3DFLOOR, //On top of harmful 3D floor
+	}
+	
 	//Returns if the current sector is under some kind of detectable hazard, like hurt floors and crushers.
 	//Also allows for passing who the check is for, to for example discern between player and NPC harming floors.
-	Static ClearScope Bool IsHarmfulSector (Sector Sec, Actor Whom = Null)
+	//Check3D: Also check for being inside or on top of a harmful 3D floor.
+	//TODO: Add crushing *3D* floor detection, probably more involved, with a mix of NextLowestFloorAt and highest ceiling and checking where the FFloor's floor or ceiling are going yadda yadda.
+	Static ClearScope IHS_Types IsHarmfulSector (Sector Sec, Actor Whom = Null, Bool Check3D = True)
 	{
 		If (!Sec)
-			Return False;
+			Return IHS_SAFE;
 		
 		//Ceiling has a crusher that's coming down.
 		If (Sec.CeilingData && Ceiling(Sec.CeilingData) && Ceiling(Sec.CeilingData).IsCrusher() && Ceiling(Sec.CeilingData).GetDirection() == Ceiling.DirDown)
-			Return True;
+			Return IHS_CEILCRUSH;
 		
-		//URGENT: GZDoom confuses "floor" the thinker with floor() the math built-in. Whenever that is fixed, add a crushing FLOOR check!
-		//NOTE: Platforms can crush, but only if things are getting in the way, so return true for that would go against the spirit of the function.
+		//Floor has a crusher that's moving up. Dedicated or not.
+		If (Sec.FloorData && Floor(Sec.FloorData) && Floor(Sec.FloorData).m_Direction == Ceiling.DirUp && Floor(Sec.FloorData).m_Crush > 0)
+			Return IHS_GROUNDCRUSH;
 		
-		If (Whom && Sec.DamageAmount)
+		Sector Sect = Sec;
+		Bool BadFFVolume;
+		Bool OnFFloor;
+		
+		If (Check3D && Whom)
 		{
-			//Players are hurt by hurt floors.
-			If (Whom.Player && (Whom.Pos.Z <= Whom.FloorZ || Sec.MoreFlags & Sector.SECMF_HARMINAIR))
-				Return True;
-			If (Sec.Flags & Sector.SECF_KILLMONSTERS && Whom.bIsMonster)
-				Return True;
-			//NPC actor in hurt floor that affects them.
-			If (!Whom.Player && Sec.MoreFlags & Sector.SECMF_HURTMONSTERS)
+			//Let's also check if we are in a 3D floor that might hurt us, which takes precedence over the normal hurtfloor check.
+			F3DFloor FF = IsInside3DFloor (Whom.Pos,Whom.Height);
+			If (FF)
 			{
-				If (Whom.Pos.Z <= Whom.FloorZ || Sec.MoreFlags & Sector.SECMF_HARMINAIR)
-					Return True;
+				Sect = FF.Model;
+				BadFFVolume = True;
+			}
+			Else
+			{
+				//Not in a 3D floor? Maybe there's one beneath us?
+				Double D; Sector S;
+				[D,S,FF] = Sect.NextLowestFloorAt (Whom.Pos.X,Whom.Pos.Y,Whom.Pos.Z,FFCF_3DRESTRICT);
+				
+				If (FF && FF.Flags & F3DFloor.FF_EXISTS && FF.Flags & F3DFloor.FF_SOLID) //We got a solid 3D floor beneath our feet, so check that instead.
+				{
+					Sect = FF.Model;
+					OnFFloor = True;
+				}
 			}
 		}
-		Return False;
+		
+		//Hurty grounds
+		If (Whom && Sect.DamageAmount)
+		{
+			//Players are hurt by hurt floors.
+			If (Whom.Player && (Whom.Pos.Z <= Whom.FloorZ || Sect.MoreFlags & Sector.SECMF_HARMINAIR || BadFFVolume))
+			{
+				If (Sect.MoreFlags & Sector.SECMF_HARMINAIR)
+					Return IHS_HURTFLOORAIR;
+				If (OnFFloor) Return IHS_ON3DFLOOR;
+				Return !BadFFVolume ? IHS_HURTFLOOR : IHS_IN3DFLOOR;
+			}
+			
+			If (Sect.Flags & Sector.SECF_KILLMONSTERS && Whom.bIsMonster)
+				Return IHS_MONSTERSLAYER;
+			
+			//NPC actor on hurt floor that affects them.
+			If (!Whom.Player && Sect.MoreFlags & Sector.SECMF_HURTMONSTERS)
+			{
+				If (Whom.Pos.Z <= Whom.FloorZ || Sect.MoreFlags & Sector.SECMF_HARMINAIR || BadFFVolume)
+				{
+					If (Sect.MoreFlags & Sector.SECMF_HARMINAIR)
+						Return IHS_HURTFLOORAIR;
+					If (OnFFloor) Return IHS_ON3DFLOOR;
+					Return !BadFFVolume ? IHS_HURTFLOOR : IHS_IN3DFLOOR;
+				}
+			}
+		}
+		
+		Return IHS_SAFE;
 	}
 	
 	Enum KAI_RoughDamTypes
@@ -475,7 +531,7 @@ Mixin Class KAI_CheckFunctions
 	
 	//Return if the specified damage type matches with certain sets of generic damage types. i.e returning true if "ExplosiveImpact" is some kind of explosion damage/death type
 	//MAYDO: Should probably just replace the checks with static array checks instead, to make it more easily modifiable.
-	Bool IsRoughDamageType (Name Dmg, KAI_RoughDamTypes RoughType)
+	Static ClearScope Bool IsRoughDamageType (Name Dmg, KAI_RoughDamTypes RoughType)
 	{
 		Switch (RoughType)
 		{

@@ -409,7 +409,6 @@ Class KAI_Actor : Actor Abstract
 		Else If (ThreatHealthCheck(Other,1000) && Other.bReflective && Other.bAimReflect)
 			Return THREAT_VERYDANGEROUS;
 		
-		
 		If (CheckPlayers && Other.Player)
 		{
 			If (Other.Player.ReadyWeapon) //Weapon checks.
@@ -423,7 +422,6 @@ Class KAI_Actor : Actor Abstract
 			If (!(Other.Player.GetUsername() ~== "inkoalawetrust"))
 				Return THREAT_DANGEROUS;
 		}
-		
 		
 		//If the actor has 1000+ health. Or 500+ health and deflects projectiles, then it's dangerous.
 		If (ThreatHealthCheck(Other,1000) || ThreatHealthCheck(Other,500) && Other.bReflective)

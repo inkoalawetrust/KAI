@@ -47,14 +47,24 @@ Class KAI_Humanoid : KAI_Creature Abstract
 	}
 	
 	//Exactly what it says, handles detecting ledges and making the actors climb them by returning a position to climb to, and a climb state to go.
-	//JumpToPos: A reference to a vector3, can be used to pass a position vector to set a value to, presumably to pass to KAI_JumpTo(). Pass null if this isn't needed.
-	//ClimbToPos: Similar to JumpToPos but for the climbing position.
 	//ClimbState: The state the actor will enter if he decides to climb.
 	//JumpState: The state the NPC should enter for ledges that are just a tad too tall to reach, presumably, so you make them jump up and THEN grab.
 	//ClimbMul: If the ledge is within the NPCs' height * ClimbMul, go to ClimbState.
 	//JumpClimbMul: Ditto, but for the alternate jump climb state.
-	Bool KAI_HandleClimbing (Out Vector3 ClimbToPos, Out Vector3 JumpToPos, StateLabel ClimbState = "Climb", StateLabel JumpState = Null, Double ClimbMul = 1.1, Double JumpClimbMul = 1.75)
+	
+	//NOTE: If
+	// - You are using this to jump to a state where you actually execute the jump or climb.
+	// - You need to store the climbing and/or jump positions it returns as variables for that state or states.
+	//Then make sure those states have a 1 tick delay before using the returns, otherwise, since I can't pass the vectors by reference, the function will send your
+	//actor to the specified state BEFORE the vectors are set. Which will cause bugs like trying to jump or climb to the wrong position or just returning NaN until
+	//the variables are returned in time!
+	
+	//Return 1 is whether we need to do anything. Return 2 is the position to climb to (or NaN if none). Return 3 is the position to jump up to (or NaN if none).
+	Bool, Vector3, Vector3 KAI_HandleClimbing (StateLabel ClimbState = "Climb", StateLabel JumpState = Null, Double ClimbMul = 1.1, Double JumpClimbMul = 1.75)
 	{
+		Vector3 ClimbToPos = (Double.NaN,Double.NaN,Double.NaN); //HACK: I used to be an Out Vector3 like you, then I took an assertion failure to the VM.
+		Vector3 JumpToPos = (Double.NaN,Double.NaN,Double.NaN);
+	
 		FCheckPosition Tm;
 		Tm.FromPMove = True;
 		Vector2 CheckPos = Vec2Angle(Speed,Angle);
@@ -90,7 +100,7 @@ Class KAI_Humanoid : KAI_Creature Abstract
 				Else //This is a void line apparently, that should already be handled by KAI_LineBlocksClimb(), but we have this here too just in case, I guess?
 				{
 					bThruActors = MobjBlock;
-					Return False;
+					Return False, ClimbToPos, JumpToPos;
 				}
 			}
 			
@@ -118,8 +128,8 @@ Class KAI_Humanoid : KAI_Creature Abstract
 			
 			If (!UnobstructedClimb)
 			{
-				If (KAI_DebugPrintMessages) Console.Printf ("KAI_HandleClimbing(): Wel'll hit a blocking actor or level geometry trying to climb up there");
-				Return False;
+				If (KAI_DebugPrintMessages) Console.Printf ("KAI_HandleClimbing(): We will hit a blocking actor or level geometry trying to climb up there");
+				Return False, ClimbToPos, JumpToPos;
 			}
 			//console.printf ("climbz is %.2f, jump climb height is %.2f, posgoodlower %d, good dropoff %d",climbz,Pos.Z+(Height*JumpClimbMul),posgoodlower,!(FloorZ - Tm.DropoffZ > MaxDropOffHeight));
 			//Ledge is just at around the actors' height.
@@ -129,22 +139,21 @@ Class KAI_Humanoid : KAI_Creature Abstract
 				If (ClimbPos == ClimbPos)
 					ClimbToPos = ClimbPos;	
 				If (ClimbState) SetStateLabel (ClimbState);
-				Return True;
+				Return True, ClimbToPos, JumpToPos;
 			}
 			//Ledge is just a bit too tall for the caller, but could be still reached by jumping and grabbing it.
 			Else If (JumpState && PosGoodLower && ClimbZ < Pos.Z+(Height*JumpClimbMul) && !(FloorZ - Tm.DropoffZ > MaxDropOffHeight))
 			{
 				JumpToPos = (CheckPos,ClimbZ-Height); //Jump to the position we need to climb.
-				//console.printf ("let's just jump up here, up here being %d %d %d",jumptopos);
 				If (ClimbPos == ClimbPos)
-					ClimbToPos = ClimbPos;				
+					ClimbToPos = ClimbPos;
 				SetStateLabel (JumpState);
-				Return True;
+				Return True, ClimbToPos, JumpToPos;
 			}
 			bThruActors = MobjBlock;
 		}
 		
-		Return False;
+		Return False, ClimbToPos, JumpToPos;
 	}
 	
 	//Check if the calling actor can climb over this linedef.

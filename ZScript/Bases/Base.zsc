@@ -861,7 +861,7 @@ Class KAI_EventHandler : EventHandler
 	}
 	
 	//Add an NPC group to NPCGroups. THIS ASSUMES IT'S NOT IN ALREADY !
-	Bool AddNPCGroup (KAI_NPCGroup Group) Const
+	Bool AddNPCGroup (KAI_NPCGroup Group)
 	{
 		If (!Group || Group.GetGroupKey() != 0) //No group. Or it's a group that already has a key AKA on the list already.
 			Return False;

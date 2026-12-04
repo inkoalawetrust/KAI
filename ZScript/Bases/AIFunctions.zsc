@@ -2298,7 +2298,6 @@ Extend Class KAI_Actor
 				}
 				bINCHASE = false;
 				goal = newgoal;
-				if (goal) spawn ("kai_debugpoint",goal.pos);
 				return True, False;
 			}
 			//We have a goal, go to it.

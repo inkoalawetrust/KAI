@@ -1039,6 +1039,186 @@ Class KAI_DataToken : Inventory
 	Vector4 DeflectionFunnel;
 }
 
+//Base visual thinker.
+
+/*NOTE: I can't seem to get any form of actor physics to work, the sector physics sometimes breaks on 3D floors (i.e the VT being spawned above a 3D floor and directly warping under it),
+and I haven't even gotten around to horizontal collision for either sectors, actors, or lines. And to top it off, I'm not sure if this is even worth it over just using an actor.
+So this will be left an a dead end branch like my past failed attempts at major new features.*/
+
+//TODO:
+//Add basic actor, sector plane, slope, and line (both void and sector walls, and 3D midtexes) collision.
+//Could maybe reuse the logic in LOFRaycast for the line collision, since void walls are straightforward PointInLevel() checks, while the rest, aren't.
+//MAYDO: Wind physics support?
+/*Abstract*/ Class KVT_Base : VisualThinker
+{
+	FVector2 BBox; //(Radius,Height). Used for collision, obviously.
+	Int KVTFlags;
+	
+	Mixin KAI_CheckFunctions;
+	BlockThingsIterator MCOL; //TODO: A static creation method in this class, that also handles stuff like creating MCOL if the KVT is first flagged with KVT_MOBJCOL.
+	
+	Enum KVTFlagEnum
+	{
+		KVT_GHOST	= 1 << 1, //Physicless, takes precedent over physics flags. NOTE: This exists to not need to check if ANY of the other physics flags are on.
+		KVT_GRAVITY	= 1 << 2, //Affected by level and sector gravity.
+		KVT_WORLDCOL= 1 << 3, //Movement blocked by sector planes and slopes, and lines (void walls, sector walls, 3D midtexes, etc).
+		KVT_MOBJCOL	= 1 << 4, //Movement blocked by actors.
+		
+		KVT_COLLISION=KVT_WORLDCOL|KVT_MOBJCOL, //Only collision logic.
+		KVT_PHYSICS	= KVT_COLLISION|KVT_GRAVITY, //Full physics, gravity and all.
+	}
+	
+	Override Void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		Texture = TexMan.CheckForTexture("GRPICON2",TexMan.Type_Sprite); //DEBUG
+		
+		BBox = (12,32); //DEBUG: Test size
+		KVTFlags |= KVT_PHYSICS;
+	}
+	
+	//Return the boundaries of the visual thinker. Copied from KAI_CheckFunctions.
+	Vector3, Vector3 KVT_GetBounds()
+	{
+		Vector3 Min = (Pos.X-BBox.X,Pos.Y-BBox.X,Pos.Z);
+		Vector3 Max = (Pos.X+BBox.X,Pos.Y+BBox.X,Pos.Z+BBox.Y);
+		
+		Return Min, Max;
+	}
+	
+	//Check if KVT and Mobj bounding boxes intersect.
+	Bool KVT_MobjCollision (Actor Mo)
+	{
+		If (!Mo)
+			Return False;
+		
+		Vector3 AMin, AMax;
+		Vector3 BMin, BMax;
+		[AMin, AMax] = GetHitBoxBoundaries(Mo);
+		[BMin, BMax] = KVT_GetBounds();
+		
+		Return (
+		AMin.X <= BMax.X &&
+		AMax.X >= BMin.X &&
+		AMin.Y <= BMax.Y &&
+		AMax.Y >= BMin.Y &&
+		AMin.Z <= BMax.Z &&
+		AMax.Z >= BMin.Z
+		);
+	}
+	
+	Override Void Tick()
+	{
+		Super.Tick();
+		
+		If (IsFrozen())
+			Return;
+		
+		If (KVTFlags & KVT_GHOST) //Skip physics.
+			Return;
+		
+		If (CurSector) //We need to be in a sector for most of this.
+		{
+			//Looking at the native gravity code, there's no terminal velocity enforced by air friction at all, so this is accurate lol.
+			If (KVTFlags & KVT_GRAVITY)
+				Vel.Z += Level.Gravity * CurSector.Gravity * 0.00125;
+			
+			If (KVTFlags & KVT_WORLDCOL)
+			{
+				//NOTE: For simplicity and performance, we are not doing anything like checking every hitbox corner.
+				
+				//=========
+				//Sector collision logic. Starting with floor collisions.
+				Float SecZDown = CurSector.NextLowestFloorAt (Pos.X,Pos.Y,Pos.Z,0,BBox.Y);
+				If (Self.Pos.Z <= SecZDown) //Fell on floor.
+				{
+					Pos.Z = SecZDown+0.01f;
+					Vel.Z = 0;
+				}
+				
+				//No floor impact, check ceilings.
+				Float SecZUp = CurSector.NextHighestCeilingAt (Pos.X,Pos.Y,Pos.Z,Pos.Z+Vel.Z);
+				If ((Self.Pos.Z+BBox.Y) >= SecZUp) //Hit ceiling
+				{
+					Pos.Z = SecZUp-BBox.Y-0.01f;
+					Vel.Z = 0;
+				}
+				//=========
+				//Line collision logic.
+			}
+		}
+		Else If (KVTFlags & KVT_GRAVITY) //Sectorless fallback
+			Vel.Z -= Level.Gravity * 0.00125;
+		
+		If (KVTFlags & KVT_MOBJCOL) //NOTE: For simplicity actor collision is just radial. Oh also, no conditional MCOL sanity checks!
+		{
+			Actor LowestMo, HighestMo; //Find the actors closest to you from above and below respectively.
+			Float LowMo = INT16.MIN;
+			Float HighMo = INT16.MAX;
+			//IDEA: THIS HEIGHT SORTING SHIT WILL PROBABLY NOT WORK, JUST DO HITBOX INTERSECTION CHECKS AND BASIC RELATIVE HEIGHT CHECKS!?
+			ForEach (Mo, Pos, PFlags : MCOL.CreateFromPos (Self.Pos.X,Self.Pos.Y,Self.Pos.Z,BBox.Y,BBox.X,False))
+			{
+				If (!Mo || Mo.bNoclip || !Mo.bSolid)
+					Continue; 
+				
+				//KVT landed on mobj.
+				/*If (!(Self.Pos.Z+BBox.Y < Mo.Pos.Z) && Mo.Pos.Z+Mo.Height > Self.Pos.Z ||
+				//KVT hit bottom of mobj.
+				Self.Pos.Z+BBox.Y > Mo.Pos.Z)
+				{
+					console.printf ("mo %p (%s), landed on mo %d, bumped on bottom of mo %d",mo,mo.getclassname(),(Mo.Pos.Z+Mo.Height > Self.Pos.Z),(Self.Pos.Z+BBox.Y > Mo.Pos.Z));
+					Vel.Z = 0;
+					Pos.Z = Prev.Z;
+				}*/
+				
+				//BBoxes intersected, what direction?
+				If (KVT_MobjCollision(Mo))
+				{
+					If (Self.Pos.Z > Mo.Pos.Z) //Actor below us, so we landed on top of them.
+					{console.printf ("landed on top of %s",mo.getclassname());
+						Self.Pos.Z = Mo.Pos.Z+Mo.Height;
+						Self.Vel.Z = 0;
+					}
+					//Actor above us, so we flew up and hit their bottom.
+					Else If (Mo.Pos.Z > Self.Pos.Z+BBox.Y)
+					{console.printf ("hit bottom of %s",mo.getclassname());
+						Self.Pos.Z = Mo.Pos.Z;
+						Self.Vel.Z = 0;
+					}
+				}
+				
+				/*Float UpDiff = Mo.Pos.Z - (Pos.Z+BBox.Y);
+				
+				//An actor above you is closer than the last one.
+				If (Pos.Z+BBox.Y <= Mo.Pos.Z && HighMo > UpDiff)
+				{
+					HighMo = Mo.Pos.Z;
+					HighestMo = Mo;
+				}
+				
+				Float DownDiff = Pos.Z - (Mo.Pos.Z+Mo.Height);
+				//An actor below you is closer than the last one.
+				If (Mo.Pos.Z+Mo.Height > Pos.Z && DownDiff <= LowMo)
+				{
+					LowMo = Mo.Pos.Z+Mo.Height;
+					LowestMo = Mo;
+				}
+				
+				string s1, s2;
+				if (highestmo) s1 = highestmo.getclassname();
+				if (lowestmo) s2 = highestmo.getclassname();
+				console.printf ("closest actor above me is %p (%s), closest below me is %p (%s)",highestmo,s1,lowestmo,s2);
+				
+				destroy();
+				return;
+				//Horizontal mobj collision
+				If (Level.Vec2Diff (Pos.XY,Mo.Pos.XY).LengthSquared() <= BBox.X*BBox.X)
+					Vel.X = Vel.Y = 0;*/
+			}
+		}
+	}
+}
+
 //Used by the KAI_GetThreatLevel command, and also by the group management code to powerscale group members.
 Class KAI_ThreatAssessHack : KAI_Actor
 {

@@ -1,6 +1,99 @@
+//$GZDB_SKIP
+//NPC Group system handling.
+Extend Class KAI_EventHandler
+{
+	Int GroupJanitorTimer;
+	
+	Map <Int, KAI_NPCGroup> NPCGroups; //Stores all the NPC groups available.
+	
+	//Add an NPC group to NPCGroups. THIS ASSUMES IT'S NOT IN ALREADY !
+	Bool AddNPCGroup (KAI_NPCGroup Group)
+	{
+		If (!Group || Group.GetGroupKey() != 0) //No group. Or it's a group that already has a key AKA on the list already.
+			Return False;
+		
+		Int ID;
+		Bool Used;
+		For (Int I = 32; I >= 0; I--) //Find an unused random key to to put the group in.
+		{
+			ID = Random (INT.MIN+1,INT.MAX-1);
+			
+			Used = (NPCGroups.CheckKey(ID) || ID == 0); //Random key already in use, or it's the reserved 0, try finding another one.
+			
+			If (!Used) //Found unused/reserved key, terminate.
+				Break;
+		}
+		If (Used) //The code tried 32 times to find an unused key and failed, either RNGesus was extraordinarily punishing or there's somehow over 4 billion groups.
+			Return False;
+		
+		NPCGroups.Insert (ID,Group);
+		Group.SetGroupKey(ID); //Cache entry on the map.
+		Return True;
+	}
+	
+	//Find a specific NPC group by its' ID, if you need that for some reason, instead of iterating all groups.
+	KAI_NPCGroup FindNPCGroupByID (Int ID)
+	{
+		Return NPCGroups.GetIfExists(ID);
+	}
+	
+	//Find NPC group(s) by name. Since group names are not unique, you need an array in case multiple groups have the same name.
+	Bool FindNPCGroupsByName (String GroupName, Bool CaseSensitive, Array<KAI_NPCGroup> &Groups)
+	{
+		If (!Groups) Return False;
+		
+		ForEach (K, V : NPCGroups)
+		{
+			Let Group = NPCGroups.CheckValue(K);
+			//Found an identically named group, pass it to the return array.
+			If (CaseSensitive && GroupName == Group.GroupName || !CaseSensitive && GroupName ~== Group.GroupName)
+				Groups.Push (Group);
+		}
+		
+		Return Groups.Size();
+	}
+	
+	//Handle the occurance of an event involving an NPC group and its individual members.
+	Void NPCGroupEventHandler (Int EventType, Actor Affected)
+	{
+		If (EventType == KAI_NPCGroup.GRPEVNT_NONE || !Affected)
+			Return;
+		
+		//HACK: KAI NPCs for some reason remove themselves from their groups BEFORE this function calls the ERASED event. So they also handle this event themselves.
+		If (EventType == KAI_NPCGroup.GRPEVNT_ERASED && Affected Is "KAI_Actor")
+			Return;
+		
+		Array <KAI_NPCGroup> AffectedGroups;
+		
+		KAI_NPCGroup.FindGroupsImIn (Affected,AffectedGroups);
+		
+		ForEach (CurGroup : AffectedGroups)
+		{
+			If (!CurGroup) Continue;
+			CurGroup.HandleGroupEvent (EventType, Affected);
+			If (EventType == CurGroup.GRPEVNT_DEATH)
+			{
+				If (CurGroup.AreWeAllDead()) //Update whether all group members died.
+					CurGroup.ChangeNPCGroupFlags (CurGroup.NPCGRP_EVERYONEDIED,0);
+				Else
+					CurGroup.ChangeNPCGroupFlags (0,CurGroup.NPCGRP_EVERYONEDIED);
+			}
+			If (KAI_DebugPrintGroupEvents) //Print debug info on events caught by the built-in event handlers.
+			{
+				If (EventType == KAI_NPCGroup.GRPEVNT_DEATH)
+					Console.Printf ("HandleGroupEvent(), Group %p(%s): Member %p(%s) died", CurGroup, CurGroup.GetClassName(), Affected, Affected.GetClassName());
+				Else If (EventType == KAI_NPCGroup.GRPEVNT_ERASED)
+					Console.Printf ("HandleGroupEvent(), Group %p(%s): Member %p(%s) was removed", CurGroup, CurGroup.GetClassName(), Affected, Affected.GetClassName());
+				Else If (EventType == KAI_NPCGroup.GRPEVNT_REVIVAL)
+					Console.Printf ("HandleGroupEvent(), Group %p(%s): Member %p(%s) was resurrected", CurGroup, CurGroup.GetClassName(), Affected, Affected.GetClassName());
+			}
+		}
+	}
+}
+
+
 //Base data class for NPC groups, accessed by NPCs to find data like the group they're in, other members in it, its' leader, if a member died, etc.
 //All NPC groups are stored in an associative array in KAI_EventHandler for easy lookup.
-//$GZDB_SKIP
 Class KAI_NPCGroup Play
 {
 	Mixin KAI_CheckFunctions;

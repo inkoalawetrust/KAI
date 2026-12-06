@@ -1135,7 +1135,6 @@ Class KVT_ColliderRay : KAI_LOFRaycast
 	{
 		If (IsCollidable (Results.HitActor))
 		{
-			console.printf ("hit mobj");
 			GetNormal();
 			Return Trace_Stop;
 		}
@@ -1145,7 +1144,6 @@ Class KVT_ColliderRay : KAI_LOFRaycast
 		//Level geometry is in the way.
 		HitLevelGeometry (Results,True))
 		{
-			console.printf ("hit level geo");
 			GetNormal();
 			Return Trace_Stop;
 		}

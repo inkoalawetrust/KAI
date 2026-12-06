@@ -671,10 +671,10 @@ Class KAI_EventHandler : EventHandler
 		If (E.Player < 0 || !PlayerInGame[E.Player] || !Players[E.Player].Mo)
 			Return;
 		
-		Let PlrMo = Players[E.Player].Mo;
+		Let PlrMo = Players[E.Player].Mo; //Shorthand to get the players' pawn.
 		
 		Array <String> Command;
-		Command.Push (E.Name);
+		E.Name.Split (Command, ":"); //Command arguments are split with ":".
 		
 		If (Command[0] ~== "KAI_GetTargetGroups") //Find the groups the actor in front of the player is in, if any, and print their info.
 		{
@@ -757,7 +757,7 @@ Class KAI_EventHandler : EventHandler
 					If (Dummy.Target)
 					{
 						KAI_ThreatAssessHack(Dummy).Assess();
-						Console.Printf ("\c[Green] KAI_GetThreatLevel(): Threat level of actor %p(%s) is: %s",Dummy.Target,Dummy.Target.GetClassName(),Dummy.GetTag());
+						Console.Printf ("\c[Green]KAI_GetThreatLevel: Threat level of actor %p(%s) is: %s",Dummy.Target,Dummy.Target.GetClassName(),Dummy.GetTag());
 					}
 					Else
 						Fail = True;
@@ -767,8 +767,37 @@ Class KAI_EventHandler : EventHandler
 					Fail = True;
 				
 				If (Fail)
-					Console.Printf ("\c[Red] KAI_GetThreatLevel(): Couldn't get threat level of actor in line of sight!");
+					Console.Printf ("\c[Red]KAI_GetThreatLevel: Couldn't get threat level of actor in line of sight!");
 			}
+		}
+		Else If (Command[0] ~== "KAI_TestLineTracer")
+		{
+			If (Command.Size() > 1 && !(Command[1] ~== "")) //Spawn tracer by name.
+			{
+				
+				LineTracer Ray;
+				If (Object.FindClass(Command[1],"LineTracer")) //Only do New() if it's a line tracer, otherwise just do an error later instead of a VM abort from New() being empty.
+					Ray = LineTracer(New (Command[1]));
+				
+				If (Ray)
+				{
+					Vector3 Dir = KAI_Math.AngleToVector3D (PlrMo.Angle,-PlrMo.Pitch);
+					Double Dist;
+					Double PlrHeight = PlrMo.Height * 0.5 - PlrMo.Floorclip + PlrMo.AttackZOffset*Players[E.Player].CrouchFactor;
+					
+					If (Command.Size() > 2 && Command[2].ToDouble() > 0)
+						Dist = Command[2].ToDouble();
+					Else
+						Dist = 256; //Default distance.
+					
+					Ray.Trace (PlrMo.Pos.PlusZ(PlrHeight),PlrMo.CurSector,Dir,Dist,0,ignore:PlrMo);
+					KAI_LOFRaycast.VisualizeTracePath (PlrMo.Pos.PlusZ(PlrHeight),Ray.Results.HitPos,Ray.Results.Distance);
+				}
+				Else
+					Console.Printf ("\c[Red]KAI_TestLineTracer: The tracer failed to spawn, are you sure this class is a LineTracer?");
+			}
+			Else
+				Console.Printf ("\c[Yellow]KAI_TestLineTracer: No tracer to fire specified.");
 		}
 	}
 	
@@ -945,6 +974,86 @@ Class KAI_EventHandler : EventHandler
 	}
 }
 
+//Custom base visual thinker with support for basic collision and physics, useful for at least slightly interactive SFX like bullet casings.
+/*Abstract*/ Class KVT_Base : VisualThinker
+{
+	KVT_ColliderRay Ray;
+	//Actor Owner;
+	Int KVTFlags;
+	
+	Mixin KAI_CheckFunctions;
+	
+	Enum KVTFlagEnum
+	{
+		KVT_COLLIDER	= 1 << 1, //Can collide with level geometry and actors.
+		KVT_GRAVITY		= 1 << 2, //Affected by gravity.
+		//KVT_WIND		= 1 << 3, //Affected by sector wind. Both Raven-era sector specials and customizable UDMF winds like x/ythrust.
+		//NOTE: For wind: Besides the wind specials, there's also customizable UDMF wind properties like x/ythrust! Oh, AND ceiling AND floor scrollers! So be affected by them too!
+		//MAYDO:KVT_SCROLLERS	= 1 << 3, //Affected by sector scrollers. Both Raven-era sector specials and customizable UDMF scrollers like x/yscrollfloor.
+		
+		//KVT_PHYSICS	= KVT_COLLIDER|KVT_GRAVITY|KVT_WIND|KVT_SCROLLERS,
+	}
+	
+	Override Void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		
+		If (KVTFlags & KVT_COLLIDER)
+		{
+			Ray = New ("KVT_ColliderRay"); //Create physics tracer.
+			If (!Ray) Ray = New ("KVT_ColliderRay"); //Try again, since last time failed apparently.
+			If (!Ray) KVTFlags &= ~(KVT_COLLIDER); //Give up
+			
+			//Prelimenary check, to prevent clipping like if the VT is spawned with a high velocity near a collidable surface.
+			//NOTE: Copy and paste to prevent overhead from making the physics trace loop into a function lol.
+			Prev = Vel;
+			UpdateSector();
+			If (CurSector)
+			{
+				Ray.Trace (Pos,CurSector,Vel.Unit(),Vel.Length(),0/*,ignore:Owner*/);
+				KAI_LOFRaycast.VisualizeTracePath (Pos,Ray.Results.HitPos,Ray.Results.Distance);
+				If (Ray.Results.HitType != Trace_HitNone)
+				{
+					//Console.Printf ("hit something, sticking to it, normal is %.2f %.2f %.2f",ray.normal);
+					Pos = Ray.Results.HitPos.PlusZ(0.01); //NOTE: Need slight offset so gravity doesn't clip us under the ground.
+					Vel = (0,0,0); //TODO: Cancel out velocity from the direction we collided at.
+				}
+			}
+		}
+	}
+	
+	Override Void Tick()
+	{
+		Super.Tick();
+		
+		If (IsFrozen())
+			Return;
+		
+		If (CurSector)
+		{
+			//Looking at the native gravity code, there's no terminal velocity enforced by air friction at all, so this is accurate lol.
+			If (KVTFlags & KVT_GRAVITY) Vel.Z -= Level.Gravity * CurSector.Gravity * 0.00125;
+			
+			//Do basic collision physics
+			If (KVTFlags & KVT_COLLIDER)
+			{
+				Ray.Trace (Pos,CurSector,Vel.Unit(),Vel.Length(),0/*,ignore:Owner*/);
+				KAI_LOFRaycast.VisualizeTracePath (Pos,Ray.Results.HitPos,Ray.Results.Distance);
+				If (Ray.Results.HitType != Trace_HitNone)
+				{
+					//Console.Printf ("hit something, sticking to it, normal is %.2f %.2f %.2f",ray.normal);
+					Pos = Ray.Results.HitPos.PlusZ(0.01); //NOTE: Need slight offset so gravity doesn't clip us under the ground.
+					Vel = (0,0,0); //TODO: Cancel out velocity from the direction we collided at.
+				}
+			}
+			
+			
+		}
+		Else If (KVTFlags & KVT_GRAVITY) //Just fall, which uh, might be a problem.
+			Vel.Z -= Level.Gravity * 0.00125;
+	}
+}
+
 //DOCUMENT: Write instructions on using this to add support for KAI NPCs without making the library needed for the non-KAI mod to run.
 //This inventory token is a surrogate to allow non-KAI NPCs and mods to use certain types of KAI info. Such as threat levels.
 //This token is useful for tasks like:
@@ -1033,6 +1142,7 @@ Class KAI_DataToken : Inventory
 	Array <HazardInfo> Hazards; //The hazards that are in range of the tokens' owner.
 	
 	//Deflection parameters
+	//TODO: URGENT: Okay you know what, maybe all the deflection stuff SHOULD be a behavior that KAI_BaseProjectiles check for! In fact, THIS SHOULD JUST BE A BEHAVIOR, PERIOD.
 	Int DeflectionChance;
 	Double DeflectDamageFactor;
 	Double DeflectSlowDownFactor;

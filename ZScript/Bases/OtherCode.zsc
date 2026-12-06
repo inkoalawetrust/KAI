@@ -512,7 +512,7 @@ Mixin Class KAI_CheckFunctions
 		Return IHS_SAFE;
 	}
 	
-	Enum KAI_RoughDamTypes
+	Enum RDT_Types
 	{
 		DAM_EXPLOSIONS, //Every way of saying "this goes kaboom".
 		DAM_HOT, //SUPER HOT
@@ -530,7 +530,7 @@ Mixin Class KAI_CheckFunctions
 	}
 	
 	//Return if the specified damage type matches with certain sets of generic damage types. i.e returning true if "ExplosiveImpact" is some kind of explosion damage/death type
-	Static ClearScope Bool IsRoughDamageType (Name Dmg, KAI_RoughDamTypes RoughType)
+	Static ClearScope Bool IsRoughDamageType (Name Dmg, RDT_Types RoughType)
 	{
 		//Mucho texto
 		Static Const Name DAM_EXPLOSIONS_NAMES[] = {'Explosion','Explosive','ExplosiveImpact','Blast','Kaboom','Boom','Grenade','Explode','Rocket'};
@@ -555,78 +555,91 @@ Mixin Class KAI_CheckFunctions
 					If (DAM_EXPLOSIONS_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_HOT:
 				For (Int I = DAM_HOT_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_HOT_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_MELEES:
 				For (Int I = DAM_MELEES_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_MELEES_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_ENERGY:
 				For (Int I = DAM_ENERGY_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_ENERGY_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_BALLISTIC:
 				For (Int I = DAM_BALLISTIC_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_BALLISTIC_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_SCIFI:
 				For (Int I = DAM_SCIFI_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_SCIFI_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_MEDIEVALMELEE:
 				For (Int I = DAM_MEDIEVALMELEE_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_MEDIEVALMELEE_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_MEDIEVALRANGE:
 				For (Int I = DAM_MEDIEVALRANGE_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_MEDIEVALRANGE_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_MAGIC:
 				For (Int I = DAM_MAGIC_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_MAGIC_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_COLD:
 				For (Int I = DAM_COLD_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_COLD_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_TOXIC:
 				For (Int I = DAM_TOXIC_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_TOXIC_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_ENVIRONMENT:
 				For (Int I = DAM_ENVIRONMENT_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_ENVIRONMENT_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Case DAM_SPECIAL:
 				For (Int I = DAM_SPECIAL_NAMES.Size()-1; 0 <= I; I--)
 				{
 					If (DAM_SPECIAL_NAMES[I] == Dmg)
 						Return True;
 				}
+				Break;
 			Default:
 				Return False;
 		}
@@ -752,8 +765,9 @@ Class KAI_LOFRaycast : LineTracer
 	}
 	
 	//Check if the trace hit any level geometry. This is very useful for all LOF checks, except if the projectile can literally go through level geometry.
+	//NotProjectile: For 3D midtexes, they should count as blocking even if they are set to let projectiles through
 	//BUG: This check fails on 3D floors with FF_THINFLOOR. This however seems to be a GZDoom bug. And I'm not knowledgeable enough to PR a fix lol.
-	Bool HitLevelGeometry (TraceResults Result)
+	Bool HitLevelGeometry (TraceResults Result, Bool NotProjectile = False)
 	{
 		//Hit a floor or ceiling. Or a 3D floor.
 		If (Result.HitType == Trace_HitFloor || Result.HitType == Trace_HitCeiling)
@@ -769,12 +783,13 @@ Class KAI_LOFRaycast : LineTracer
 			If (Result.Tier != TIER_Middle)
 				Return True;
 			
-			//Projectile blocking middle texture. Check if we are crossing within the vertical bounds of the texture.
-			If (Result.HitLine.Flags & Line.ML_3DMIDTEX && !(Result.HitLine.Flags & Line.ML_3DMIDTEX_IMPASS))
+			//Projectile blocking middle texture (if we care). Check if we are crossing within the vertical bounds of the texture.
+			If (Result.HitLine.Flags & Line.ML_3DMIDTEX && (!(Result.HitLine.Flags & Line.ML_3DMIDTEX_IMPASS) || NotProjectile))
 			{
 				Bool NotAVoidLine;
 				Vector2 LineBounds;
 				[NotAVoidLine,LineBounds.X,LineBounds.Y] = Result.HitLine.GetMidTexturePosition(Level.PointOnLineSide(Result.HitPos.XY,Result.HitLine,True));
+				
 				//We're gonna hit the line here.
 				If (Result.HitPos.Z >= LineBounds.Y && Result.HitPos.Z <= LineBounds.X)
 					Return True;
@@ -1073,6 +1088,68 @@ Class KAI_HitChanceTracer : KAI_LOFRaycast
 			Return Trace_Stop;
 		
 		Results.HitActor = Null;
+		Return Trace_Skip;
+	}
+}
+
+Class KVT_ColliderRay : KAI_LOFRaycast
+{
+	//CREDIT: ZDoom wiki https://zdoom.org/wiki/Classes:LineTracer#Examples
+	//=====
+	Vector3 normal;
+	
+	Void GetNormal()
+	{
+		// Check if a 3d floor was hit, this will affect which
+		// surface's normal should be found:
+		bool hit3DFloor = Results.ffloor != null;
+		// Get the normal based on which surface was hit (checking
+		// for 3d floor if floor/ceiling was hit):
+		switch(Results.HitType)
+		{
+			// (note that 3D floor normals must be inverted)
+			case TRACE_HitFloor:
+				normal = hit3DFloor? -Results.ffloor.top.normal : Results.HitSector.floorplane.normal;
+				break;
+			case TRACE_HitCeiling:
+				normal = hit3DFloor? -Results.ffloor.bottom.normal : Results.HitSector.ceilingplane.normal;
+				break;
+			//TODO: 3D midtex handling, fun.
+			case TRACE_HitWall:
+				normal.xy = (-Results.HitLine.delta.y, Results.HitLine.delta.x).Unit();
+				if (Results.Side == Line.front)
+				{
+					normal.xy *= -1;
+				}
+				break;
+			// For actors, simply return the negative direction
+			// of the trace:
+			case TRACE_HitActor:
+				normal = -Results.hitVector.Unit();
+				break;
+		}
+	}
+	//=====
+	
+	Override ETraceStatus TraceCallback()
+	{
+		If (IsCollidable (Results.HitActor))
+		{
+			console.printf ("hit mobj");
+			GetNormal();
+			Return Trace_Stop;
+		}
+		
+		//Check for blocking lines that'd block an actor. 3D midtexes are handled by HitLevelGeometry.
+		If (Results.HitLine && (Results.HitLine.Flags & Line.ML_BLOCKEVERYTHING || Results.HitLine.Flags & Line.ML_BLOCKING) ||
+		//Level geometry is in the way.
+		HitLevelGeometry (Results,True))
+		{
+			console.printf ("hit level geo");
+			GetNormal();
+			Return Trace_Stop;
+		}
+		
 		Return Trace_Skip;
 	}
 }

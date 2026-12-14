@@ -38,19 +38,6 @@ Class KAI_BaseProp : KAI_BaseVehicle Abstract
 	Override Void Tick()
 	{
 		Actor.Tick();
-		
-		If (IsFrozen()) Return;
-		
-		//Props don't move, so just let mappers be able to manually turn the lights on or off per prop.
-		If (!bNoHeadlights)
-			HeadlightsOn = True;
-		Else
-			HeadlightsOn = False;
-		
-		If (HeadLightsOn)
-			TurnHeadlightsOn();
-		Else
-			TurnHeadlightsOff();
 	}
 	
 	Override Bool StayStillAndShoot(Actor CheckSightFrom) {Return False;}

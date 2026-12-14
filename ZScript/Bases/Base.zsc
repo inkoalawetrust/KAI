@@ -624,6 +624,12 @@ Class KAI_Actor : Actor Abstract
 	//Const NullVector = (Double.NaN,Double.NaN,Double.NaN);
 }
 
+//Empty base class for now.
+Class KAI_Behavior : Behavior
+{
+	Mixin KAI_CheckFunctions;
+}
+
 Class KAI_DebugPoint : Actor
 {
 	Override Void PostBeginPlay(){}
@@ -799,6 +805,7 @@ Class KAI_EventHandler : EventHandler
 			Else
 				Console.Printf ("\c[Yellow]KAI_TestLineTracer: No tracer to fire specified.");
 		}
+		//TODO: KAI_GetBehaviors command, maybe with some way to get settings if possible, though it'd have to be whatever default stuff KAI_Behavior might get in the future.
 	}
 	
 	//Actor lists
@@ -960,7 +967,8 @@ Class KVT_Base : VisualThinker Abstract
 					//Vector3 A = Vel.Unit();
 					//Vector3 B = Ray.Normal.Unit();
 					//Double Dotty = ((a.x * b.x) + (a.y * b.y) + (a.z * b.z));
-					Vel = (0,0,0);// += (Vel * Clamp(Dotty,-1.0,1.0)); 
+					Vel = (0,0,0);//-= Dotty * Ray.Normal; 
+					//Console.printf ("vel is %.2f %.2f %.2f, manual dot product is %.2f, vel unit vector is %.2f, normal unit vector is %.2f",vel,dotty,a,b);
 				}
 			}
 			

@@ -62,58 +62,6 @@ Extend Class KAI_BaseVehicle
 		Return;
 	}
 	
-	//High quality code rips.
-	Enum DynamicLightArgs
-	{
-	   LIGHT_RED = 0,
-	   LIGHT_GREEN = 1,
-	   LIGHT_BLUE = 2,
-	   LIGHT_INTENSITY = 3,
-	   LIGHT_SECONDARY_INTENSITY = 4,
-	   LIGHT_SCALE = 3,
-	}
-	
-	//VHSF = Vehicle Headlight Spawn Function
-	Enum HeadlightSpawnFlags
-	{
-		VHSF_BACKLIGHT = 1 << 0, //Is this a backlight ? If yes, the angle it faces relative to the vehicle is inverted, so that it faces behind the vehicle.
-		VHSF_SPRITEROT = 1 << 1, //The headlight takes into account its' vehicle SpriteRotation when attached.
-		VHSF_CARDINALS = 1 << 2, //The headlight will snap to the nearest cardinal angle of the vehicles' sprite instead of using the actors' angle directly.
-		VHSF_16ANGLES  = 1 << 3, //Used in conjunction with VHSF_CARDINALS to snap the light to the nearest of 16 angles instead of 8, for 16 angle sprites.
-	}
-	
-	//Spawns a headlight with the specified parameters. Then returns a pointer to it.
-	//AttachTo: The actor to attach the headlight to, this is just the caller usually.
-	//Offsets: The XYZ offsets to pass to the light. This doesn't call SetOffset() on the dynamic light because m_Ofs doesn't change before PostBeginPlay().
-	//Flags: The flags to pass to the headlight.
-	//LightColor: The RGB color of the headlight. This isn't a Color variable since that's not what dynamic light actors use. Default is white.
-	//Intensity: The intensity of the headlight. Default is 256.
-	//SpotlightAngles: The inner (X) and outer (Y) angle of the headlight. Default is (10,25), the default of the DynamicLight class.
-	KAI_Headlight SpawnVehicleHeadlight (Actor AttachTo, Vector3 Offsets, Int Flags = 0, Vector3 LightColor = (255,255,255), Int Intensity = 256, Vector2 SpotlightAngles = (10,25))
-	{
-		If (!AttachTo) AttachTo = Self; //Just in case.
-		KAI_Headlight Headlight = KAI_Headlight(Spawn ("KAI_Headlight",Pos,ALLOW_REPLACE));
-		
-		Headlight.Target = AttachTo; //Dynamic light actors use their target pointer to store who they are attached to.
-		Headlight.Offset = Offsets;
-		Headlight.IsBacklight = (Flags & VHSF_BACKLIGHT);
-		Headlight.UseSpriteRotation = (Flags & VHSF_SPRITEROT);
-		Headlight.UseCardinalAngles = (Flags & VHSF_CARDINALS);
-		Headlight.SixteenAngles		= (Flags & VHSF_16ANGLES);
-		
-		//XYZ = RGB
-		Headlight.Args[LIGHT_RED] = Int(LightColor.X);
-		Headlight.Args[LIGHT_GREEN] = Int(LightColor.Y);
-		Headlight.Args[LIGHT_BLUE] = Int(LightColor.Z);
-		Headlight.Args[LIGHT_INTENSITY] = Intensity;
-		
-		//X is the inner angle. Y is the outer angle.
-		Headlight.SpotInnerAngle = SpotlightAngles.X;
-		Headlight.SpotOuterAngle = SpotlightAngles.Y;
-		
-		Return Headlight;
-	}
-	
 	//=====|Vehicle behaviors|=====\\
 	Array <Actor> PushedAlready;
 	/*BUG: The code for recursively calling the function for obstacles stacked next to each other to push each other away is kinda cursed.
@@ -494,54 +442,4 @@ Extend Class KAI_BaseVehicle
 			Mobj.Grind (False); //Crush corpse, but not items.
 		}
 	}
-	
-		//=====|Headlight functions|=====\\
-		//Turn the vehicles' headlights on.
-		Void TurnHeadlightsOn()
-		{
-			If (LightsOnAlready || IsDead(Self)) Return;
-			LightLevel = 64; //Light up the vehicle.
-			If (Turret) Turret.LightLevel = 64; //And the turret, if any.
-			For (Int I = HeadLights.Size()-1; I >= 0; I--)
-			{
-				If (Headlights[I])
-				{
-					Headlights[I].Activate(Self);
-					Headlights[I].Active = True;
-				}
-			}
-			If (GetAge() > 1) LightsOnAlready = True; //1 tic delay to allow the lights to spawn in the first place.
-		}
-		
-		//Turn them off.
-		Void TurnHeadlightsOff()
-		{
-			LightLevel = 0;
-			If (Turret) Turret.LightLevel = 0;
-			For (Int I = HeadLights.Size()-1; I >= 0; I--)
-			{
-				If (Headlights[I])
-				{
-					Headlights[I].Deactivate(Self);
-					Headlights[I].Active = False;
-				}
-			}
-			LightsOnAlready = False;
-		}
-		
-		//Remove them when the vehicle is killed or removed.
-		Void RemoveHeadlights()
-		{
-			LightLevel = 0;
-			If (Turret) Turret.LightLevel = 0;
-			For (Int I = HeadLights.Size()-1; I >= 0; I--)
-			{
-				If (Headlights[I])
-				{
-					Headlights[I].Destroy();
-					Headlights.Delete(I);
-				}
-			}
-			LightsOnAlready = False;
-		}
 }

@@ -45,7 +45,6 @@ Maybe also add an OnBodyPartHit callback for projectiles to use. Such as to make
 	//Make a behavior for tracking where the target (or multiple targets) were last seen before going out of sight, for AI behaviors such as heading there and suppressive fire.
 	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
 	//DEFINITELY move the ChaseTimer nonsense and its function into a behavior. That way anything can use it too. Which would help me too, like not copy and pasting the same chase timer code from the vehicle base to my marines.
-	//Also definitely make the headlights into a behavior.
 	//Make the falling and ground impact on KAI_BaseVehicle into a behavior.
 	//Make the locational damage above into a behavior too probably lol.
 //TODO: A KAI_Behavior base class, with general features like built-in an integer flag field or two to define flags for? Or just generally in case I want to make any generic behavior mechanics.

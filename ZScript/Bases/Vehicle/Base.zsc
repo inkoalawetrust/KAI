@@ -2,7 +2,6 @@
 //Check how vehicle turret collision is handled, like, if a vehicle drives under a pipe and the turret is blocked, does it just clip through ?
 
 //TODO:
-//Add a headlightsound property, that plays a sound when the vehicles' headlights turn on or off.
 //Refactor how turrets stick to vehicles because it fucking sucks, get rid of TurnAmount and make turrets actually move relative to their parent vehicle/turret.
 
 //IDEA:
@@ -34,7 +33,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		MaxTargetRange 10000;
 		KAI_BaseVehicle.MaxCorpseRadius 64;
 		KAI_BaseVehicle.MaxCorpseHeight 48;
-		KAI_BaseVehicle.HeadlightLevel 104;
 		KAI_BaseVehicle.RetreatRange 768;
 		Tag "Vehicle Base (You really shouldn't be seeing this in-game)";
 		
@@ -48,7 +46,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		+DontCorpse; //Keeps the vehicles' normal collision even after they are destroyed.
 		+NoBlood; //https://www.youtube.com/watch?v=K63AVSCPcSI
 		+NoPain;
-		+AddLightLevel; //Used for the headlight system.
 		-CanUseWalls; //Vehicles shouldn't be able to use walls, well, not the large ones anyway.
 	}
 	
@@ -58,9 +55,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		If (VehicleTurret)
 			SpawnTurret (VehicleTurret);
 	}
-	
-	//Used to neatly order the spawning of headlights in vehicle definitions. You could just as easily do the spawning in PostBeginPlay()
-	Virtual Void SpawnHeadlights(){}
 	
 	//Run something when the vehicle hits the ground above a sufficient Z velocity threshold.
 	//ImpactVel: How fast did the impact occur?
@@ -119,7 +113,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		Super.PostBeginPlay();
 		RetreatState = FindState ("Retreat",True);
 		SpawnVehicleTurret();
-		SpawnHeadlights();
 	}
 	
 	Protected Double LastTickFallVel;
@@ -133,6 +126,7 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		If (IsFrozen()) Return;
 		
 		//Run fall impact code.
+		//TODO: Make this shit a behavior. It makes sense anyway, other non-vehicle things could use it too.
 		If (Vel.Z ~== 0 && LastTickFallVel && LastTickFallVel >= MinSurfaceImpactVel)
 		{
 			//Get victims under the vehicle.
@@ -153,14 +147,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		
 		If (StayStillDelay)
 			StayStillDelay--;
-		
-		If (!bNoHeadlights)
-			HeadLightsOn = (CurSector && CurSector.LightLevel <= HeadLightLevel);
-		
-		If (HeadLightsOn)
-			TurnHeadlightsOn();
-		Else
-			TurnHeadlightsOff();
 	}
 	
 	Override Bool CanCollideWith (Actor Other, Bool Passive)
@@ -184,8 +170,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 				Turret.DamageMobj (Inflictor, Source, Turret.Health, MeansOfDeath, DMG_FORCED);
 		}
 		bShootable = bNotAutoaimed = True; //Destroyed vehicles stay shootable and non-autoaimable unless specified otherwise.
-		RemoveHeadlights(); //The vehicles aren't resurrectable, so the headlights aren't needed.
-		HeadlightsOn = False;
 		A_StopSound (CHAN_IDLING);
 		A_StopSound (CHAN_MOVING);
 	}
@@ -193,7 +177,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	Override Void OnDestroy()
 	{
 		Super.OnDestroy();
-		RemoveHeadlights();
 		If (Turret) Turret.Destroy(); //Take your turret with you.
 	}
 	
@@ -233,23 +216,17 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	State RetreatState; //The state the vehicle enters when retreating.
 	
 	//Internal variables
-	Array <KAI_Headlight> Headlights; //Pointers to each headlight the vehicle has.
-	Bool HeadlightsOn; //Should the headlights be on ?
 	KAI_BaseTurret Turret; //The turret the vehicle has, used to actually spawn said turret.
-	Bool LightsOnAlready; //Used to stop the headlight code from constantly iterating through the headlights.
 	
 	//Flag variables
 	Private Int VehicleFlags;
 	FlagDef Transport : VehicleFlags, 0; //The vehicle is marked as being able to transport soldiers.
-	FlagDef NoHeadlights : VehicleFlags, 1; //The vehicle does not have working headlights. For vehicle props however, this is basically an on/off switch.
-	FlagDef PassThreatLevelToTurrets : VehicleFlags, 2; //Turrets will inherit the vehicles' threat level, unless they have a threat level defined.
-	FlagDef NoCrushing : VehicleFlags, 3; //The vehicle will never crush enemies and corpses.
+	FlagDef PassThreatLevelToTurrets : VehicleFlags, 1; //Turrets will inherit the vehicles' threat level, unless they have a threat level defined.
+	FlagDef NoCrushing : VehicleFlags, 2; //The vehicle will never crush enemies and corpses.
 	
 	//Properties
 	Class<KAI_BaseTurret> VehicleTurret; //The vehicles' turret, if any.
 	Property VehicleTurret : VehicleTurret;
-	Int HeadlightLevel; //If the light level of the sector the vehicle is in is at this value or less. It will turn its' headlights on.
-	Property HeadlightLevel : HeadlightLevel;
 	Double RetreatRange; //If an enemy is within this range, drive away.
 	Property RetreatRange : RetreatRange;
 	Int SearchTime; //How much time the vehicle spends looking for its target. The timer resets every time the target is in sight. And decrements with every chase call.
@@ -498,6 +475,224 @@ Class KAI_BaseTurret : KAI_BaseVehicle Abstract
 	}
 }
 
+//HEADLIGHT SYSTEM HANDLING
+//BUG: Nested turrets won't be detected by the LightLevel incrementation, if the behavior is initialized in a sector already below the lighting threshold.
+Class KAI_HeadlightSystem : KAI_Behavior
+{
+	Array <KAI_Headlight> Headlights; //Pointers to each headlight the actor (likely a vehicle lol) has.
+	
+	Class <KAI_Headlight> LightClass; //The KAI_Headlight to spawn. Useful for defining custom ones, like using attenuated headlights instead. Since those properties can't be changed in DynamicLight actors.
+	HeadlightFlags Flags;
+	Enum HeadlightFlags
+	{
+		HEADLIGHTS_DISABLEONDEATH = 1 << 1, //Disable the headlights when the owner dies, turning them back on if they live again.
+		/*This flag does nothing on its own. It's up to you to set it up so your actor turns the headlights off or removes them when it does.
+		Or have an event handler do it for you, like if you are giving headlight behaviors to non-KAI addons as part of some addon for a non-KAI mod.
+		In that case you can give and disable or remove the behavior using WorldThingSpawned/Died/Revived overrides.
+		Or you could also inherit from this class and override its tick to add a constant Owner death or life check.*/
+	}
+	
+	HeadlightStates LightMode; //The current mode of the headlights.
+	Enum HeadlightStates 
+	{
+		HEADLIGHTS_OFF		= 0,
+		HEADLIGHTS_ON		= 1,
+		HEADLIGHTS_DISABLED = 2,
+	}
+	
+	Int MinLightLevel; //If the current sectors' light level drops below this, the headlights turn on. -1 means no light level requirement, i.e so you control when to toggle them directly
+	Int AddedLightLevel; /*Increase (or decrease if you want for some reason?) the LightLevel of the Owner by this much when headlights are on. 
+						This basically requires +ADDLIGHTLEVEL to work properly.*/
+	Sound OnSound, OffSound; //Plays when the headlights turn on and off respectively. No other controls like attenuation, do those in SNDINFO lol.
+	
+	//Set default values.
+	Override Void Initialize()
+	{
+		Super.Initialize();
+		
+		MinLightLevel = 104;
+		AddedLightLevel = 64;
+	}
+	
+	//Clear headlights and initialize the behavior again. Other variables like the sounds and flags are left as is though.
+	Override Void Reinitialize()
+	{
+		Super.Reinitialize();
+		
+		For (Int I = HeadLights.Size()-1; I >= 0; I--)
+		{
+			If (Headlights[I])
+			{
+				Headlights[I].Destroy();
+				Headlights.Delete(I);
+			}
+		}
+		LightMode = HEADLIGHTS_OFF;
+		OnHeadlightsDisabled();
+		Initialize();
+	}
+	
+	//BUG: Seems like the behavior gets destroyed post-transfer even though it initially works, weird. Try to find out why.
+	Override Void TransferredOwner (Actor OldOwner)
+	{
+		Super.TransferredOwner (OldOwner);
+		
+		//Move headlights to our new owner, including the actor they follow.
+		ForEach (Lit : HeadLights)
+		{
+			If (Lit)
+			{
+				Lit.SetOrigin (Owner.Pos,False);
+				Lit.Target = Owner;
+			}
+		}
+	}
+	
+	//Remove headlights upon destruction. i.e presumably you'd remove this behavior, and hence the lights, when the actor dies
+	Override Void OnDestroy()
+	{
+		Super.OnDestroy();
+		
+		For (Int I = HeadLights.Size()-1; I >= 0; I--)
+		{
+			If (Headlights[I])
+			{
+				Headlights[I].Destroy();
+				Headlights.Delete(I);
+			}
+		}
+	}
+	
+	Override Void Tick()
+	{
+		Super.Tick ();
+		
+		If (MinLightLevel == -1)
+			Return;
+		
+		If (Owner.CurSector.LightLevel <= MinLightLevel)
+			TurnHeadlightsOn();
+		Else
+			TurnHeadlightsOff();
+	}
+	
+	Virtual Void OnHeadlightsEnabled()
+	{
+		Owner.LightLevel += AddedLightLevel;
+		//TODO: Replace with while loop, or maybe do while instead to prevent anything bad like a turret pointing to a turret back down the chain.
+		//Then test it with the APC or MBT, which have nested turrets.
+		If (AddedLightLevel != 0 && KAI_BaseVehicle(Owner) && KAI_BaseVehicle(Owner).Turret)
+		{
+			KAI_BaseVehicle Tur = KAI_BaseVehicle(Owner).Turret;
+			Tur.LightLevel += AddedLightLevel;
+			Int Recur;
+			While (Tur.Turret && Recur++ <= 255)
+			{
+				Tur = Tur.Turret;
+				Tur.LightLevel += AddedLightLevel;
+			}
+		}
+		Owner.A_StartSound (OnSound,flags:CHANF_OVERLAP);
+	}
+	
+	Virtual Void OnHeadlightsDisabled()
+	{
+		Owner.LightLevel -= AddedLightLevel;
+		If (AddedLightLevel != 0 && KAI_BaseVehicle(Owner) && KAI_BaseVehicle(Owner).Turret)
+		{
+			KAI_BaseVehicle Tur = KAI_BaseVehicle(Owner).Turret;
+			Tur.LightLevel -= AddedLightLevel;
+			Int Recur;
+			While (Tur.Turret && Recur++ <= 255)
+			{
+				Tur = Tur.Turret;
+				Tur.LightLevel -= AddedLightLevel;
+			}
+		}
+		Owner.A_StartSound (OffSound,flags:CHANF_OVERLAP);
+	}
+	
+	//HSF = Headlight Spawn Function
+	Enum HeadlightSpawnFlags
+	{
+		HSF_BACKLIGHT = 1 << 0, //Is this a backlight ? If yes, the angle it faces relative to the vehicle is inverted, so that it faces behind the vehicle.
+		HSF_SPRITEROT = 1 << 1, //The headlight takes into account its' vehicle SpriteRotation when attached.
+		HSF_CARDINALS = 1 << 2, //The headlight will snap to the nearest cardinal angle of the vehicles' sprite instead of using the actors' angle directly.
+		HSF_16ANGLES  = 1 << 3, //Used in conjunction with HSF_CARDINALS to snap the light to the nearest of 16 angles instead of 8, for 16 angle sprites.
+	}
+	
+	//Adds a headlight with the specified parameters, that then warps relative to the behavior owner.
+	//Offsets: The XYZ offsets to pass to the light.
+	//Flags: The custom flags to pass to the headlight.
+	//LightColor: The RGB color of the headlight. This isn't a Color variable since that's not what dynamic light actors use. Default is white.
+	//Intensity: The intensity of the headlight. Default is 256.
+	//SpotlightAngles: The inner (X) and outer (Y) angle of the headlight. Default is (10,25), the default of the DynamicLight class.
+	Void AddHeadlight (Vector3 Offsets = (0,0,0), Int Flags = 0, Vector3 LightColor = (255,255,255), Int Intensity = 256, Vector2 SpotlightAngles = (10,25))
+	{
+		KAI_Headlight Headlight = KAI_Headlight(Actor.Spawn ("KAI_Headlight",Owner.Pos,ALLOW_REPLACE));
+		
+		Headlight.Behavior = Self;
+		Headlight.Target = Owner;
+		Headlight.Offset = Offsets;
+		Headlight.IsBacklight		= (Flags & HSF_BACKLIGHT);
+		Headlight.UseSpriteRotation = (Flags & HSF_SPRITEROT);
+		Headlight.UseCardinalAngles = (Flags & HSF_CARDINALS);
+		Headlight.SixteenAngles		= (Flags & HSF_16ANGLES);
+		
+		//XYZ = RGB
+		Headlight.Args[DynamicLight.LIGHT_RED] = Int(LightColor.X);
+		Headlight.Args[DynamicLight.LIGHT_GREEN] = Int(LightColor.Y);
+		Headlight.Args[DynamicLight.LIGHT_BLUE] = Int(LightColor.Z);
+		Headlight.Args[DynamicLight.LIGHT_INTENSITY] = Intensity;
+		
+		//X is the inner angle. Y is the outer angle.
+		Headlight.SpotInnerAngle = SpotlightAngles.X;
+		Headlight.SpotOuterAngle = SpotlightAngles.Y;
+		
+		Headlight.PostBeginPlay(); //HACK: Attach the light to the DynamicLight actor NOW.
+		
+		//Headlights spawn on by default if the system is already on.
+		//NOTE: KAI_Headlight is disabled by default.
+		If (LightMode == HEADLIGHTS_ON)
+		{
+			Headlight.bDormant = False;
+			Headlight.SpawnFlags &= ~MTF_DORMANT;
+			Headlight.Activate (Owner);
+		}
+		
+		Headlights.Push (Headlight);
+	}
+	
+	//Turn the headlights on.
+	Void TurnHeadlightsOn()
+	{
+		If (IsDead(Owner) || LightMode == HEADLIGHTS_ON || LightMode == HEADLIGHTS_DISABLED) Return;
+		
+		ForEach (Lit : HeadLights)
+		{
+			If (Lit)
+				Lit.Activate(Owner);
+		}
+		LightMode = HEADLIGHTS_ON;
+		OnHeadlightsEnabled();
+	}
+	
+	//Turn them off.
+	Void TurnHeadlightsOff()
+	{
+		If (LightMode == HEADLIGHTS_OFF) Return;
+		
+		ForEach (Lit : HeadLights)
+		{
+			If (Lit)
+				Lit.Deactivate(Owner);
+		}
+		LightMode = HEADLIGHTS_OFF;
+		OnHeadlightsDisabled();
+	}
+	
+}
+
 Class KAI_Headlight : DynamicLight
 {
 	Default
@@ -507,7 +702,7 @@ Class KAI_Headlight : DynamicLight
 		+DynamicLight.Spot;
 	}
 	
-	Bool Active; //The actual internal m_Active variable that reports if a dynamic light is on isn't exposed to ZScript.
+	KAI_HeadlightSystem Behavior;
 	Vector3 Offset; //This needs to be here because SetOffset() doesn't work right after a dynamic light spawns.
 	Bool IsBacklight;
 	Bool UseSpriteRotation; //Take the Targets' SpriteRotation into account.
@@ -516,39 +711,38 @@ Class KAI_Headlight : DynamicLight
 	
 	Override Void Tick()
 	{
-		//The actual location offsets of the lights are handled by the internal m_Ofs variable.
-		If (Target && KAI_BaseVehicle(Target).HeadlightsOn)
+		//NOTE: The actual location offsets of the lights are handled natively, thanks SetOffsets()!
+		If (Target && (Behavior && Behavior.LightMode == KAI_HeadlightSystem.HEADLIGHTS_ON))
 		{
 			SetOrigin (Target.Pos, True);
 			If (!UseCardinalAngles)
 				Angle = IsBackLight ? Target.Angle-180 : Target.Angle;
 			Else
-			{
-				Angle = KAI_Actor(Target).GetNearestCardinalAngle (SixteenAngles)- (IsBackLight ? 0 : 180);
-				//If (IsBackLight)
-				//	Angle -= 180;
-			}
+				Angle = KAI_Math.GetNearestCardinalAngle (Target.Angle,SixteenAngles) - (IsBackLight ? 0 : 180);
 			If (UseSpriteRotation)
 				Angle += Target.SpriteRotation;
 			Pitch = Target.Pitch;
 		}
 	}
 	
-	//White by default.
 	Override Void BeginPlay()
 	{
 		Super.BeginPlay();
 		
+		//White by default.
 		Args[LIGHT_RED] = 255;
 		Args[LIGHT_GREEN] = 255;
 		Args[LIGHT_BLUE] = 255;
 		Args[LIGHT_INTENSITY] = 256;
+		
+		//Off by default.
+		SpawnFlags |= MTF_DORMANT; 
+		bDormant = True;
 	}
 	
 	Override Void PostBeginPlay()
 	{
 		Super.PostBeginPlay();
-		Deactivate(Self); //Off by default.
 		SetOffset(Offset);
 	}
 }

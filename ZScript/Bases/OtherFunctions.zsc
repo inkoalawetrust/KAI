@@ -168,13 +168,10 @@ Extend Class KAI_Actor
 		Return Ok;
 	}
 	
-	//CREDIT: Written by Lewisk3.
-	//Mathemagically gets the nearest sprite angle (https://zdoom.org/wiki/Sprite#Angles) based on the actors' current angle.
+	//Compatability wrapper.
 	Double GetNearestCardinalAngle (Bool SixteenAngles = False)
 	{
-		Double NAngle = Normalize180(Angle) + 180;
-		Double Parts = 360 / (SixteenAngles ? 16.0 : 8.0);
-		Return (Round(NAngle / Parts) * Parts);
+		Return KAI_Math.GetNearestCardinalAngle (Angle,SixteenAngles);
 	}
 	
 	//Gets the angle to the other actor, and also has a limit that can be used to get the angle to the other actor up to a certain point.

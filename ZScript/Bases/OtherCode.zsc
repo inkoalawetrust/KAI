@@ -91,6 +91,15 @@ Class KAI_Math
 		Vec += Origin;
 		Return Vec;
 	}
+	
+	//CREDIT: Written by Lewisk3.
+	//Mathemagically gets the nearest sprite angle (https://zdoom.org/wiki/Sprite#Angles) based on the actors' current angle.
+	ClearScope Static Double GetNearestCardinalAngle (Double Angle, Bool SixteenAngles = False)
+	{
+		Double NAngle = Actor.Normalize180(Angle) + 180;
+		Double Parts = 360 / (SixteenAngles ? 16.0 : 8.0);
+		Return (Round(NAngle / Parts) * Parts);
+	}
 }
 
 Mixin Class KAI_UniversalFunctions

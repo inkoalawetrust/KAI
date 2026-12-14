@@ -123,6 +123,8 @@ Extend Class KAI_Actor
 		If (!(ExtraFlags & KAIL_NOTEMPSTAND)) bStandStill = Stand;
 	}
 	
+	//TODO: KAI_LookEx() with LookForEnemiesEx() and features like target sorting (distance, threat level, speed, etc).
+	
 	Enum KAIChaseFlags
 	{
 		KAIC_FRIENDSIDLE	= 1 << 0, //Basically the opposite of CHF_DONTIDLE. Friendly KAI monsters will ALSO idle like monsters do when they have nothing to chase.

@@ -624,10 +624,21 @@ Class KAI_Actor : Actor Abstract
 	//Const NullVector = (Double.NaN,Double.NaN,Double.NaN);
 }
 
-//Empty base class for now.
 Class KAI_Behavior : Behavior
 {
 	Mixin KAI_CheckFunctions;
+	Protected Int SpawnTime; //Store when we were created. NOTE: This isn't reset on Reinitialize(), you can do it yourself if it makes sense for you.
+	Int GetAge() Const
+	{
+		Return (Level.TotalTime - SpawnTime);
+	}
+	
+	Override Void Initialize()
+	{
+		Super.Initialize();
+		
+		SpawnTime = Level.TotalTime;
+	}
 }
 
 Class KAI_DebugPoint : Actor

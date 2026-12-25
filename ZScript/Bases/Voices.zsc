@@ -3,25 +3,26 @@
 Class KAI_Voice
 {
 	String Name; //The fancy name/identifier of the voice pack. i.e "Cool Soldier" voice pack
+	
 	Array<Sound> See; //Spotted enemy.
 	Array<Sound> PlayerSee; //Ditto, but it's an enemy player.
-	Array<Sound> Fear; //Scared of something, likely a dangerous monster or some shit.
 	Array<Sound> Idle; //We're chilling.
-	Array<Sound> Hazard; //In range of some kind of hazard. Basically a fear sub-type.
+	Array<Sound> Fear; //Scared of something, likely a dangerous monster or some shit.
 	Array<Sound> PlayerFear; //Scared of an enemy player specifically.
+	Array<Sound> Hazard; //In range of some kind of hazard. Basically a fear sub-type.
 	Array<Sound> OrderChange; //The actors' current order changed.
 	Array<Sound> GroupJoin; //Entered NPC group.
 	Array<Sound> GroupLeave; //Left NPC group.
 	
 	//*Lego Yoda death sound*
-	Array<Sound> Death; //Death voice lines?
+	Array<Sound> Death; //Death voice lines, like saying "See you in hell!" before falling into the water and being eaten by an Orca that spits out all of your bones.
 	Array<Sound> AllyDeath; //An ally died.
 	Array<Sound> AllyPlayerDeath; //A friendly player died
 	Array<Sound> EnemyDeath; //An enemy died.
 	Array<Sound> AllyVehicleDeath; //A friendly vehicle died.
 	Array<Sound> EnemyVehicleDeath; //An enemy vehicle died.
 	Array<Sound> AllyRevive; //Ally resurrected
-	Array<Sound> EnemyRevive; //Enemy ressurected.
+	Array<Sound> EnemyRevive; //Enemy resurrected.
 	Array<Sound> Revive; //WE resurrected.
 	
 	//Custom voice types.
@@ -88,7 +89,6 @@ Extend Class KAI_Actor
 		Int RNG = Random(0,Yapping.Size()-1);
 		Sound Snd = Yapping[RNG];
 		A_StartSound (Snd,Channel,CHANF_OVERLAP,Volume,Attenuation);
-		//console.printf ("playing %s, %d",snd,IsActorPlayingSound (Channel,Yapping[RNG]));
 		Return IsActorPlayingSound (Channel,Yapping[RNG]);
 	}
 }
@@ -118,12 +118,10 @@ Extend Class KAI_EventHandler
 			Let Parser = New("ScriptScanner");
 			Parser.OpenLumpNum(CurrentLump);
 			FilePath = Wads.GetlumpFullName(CurrentLump);
-			//console.printf ("getstring is %d, %s| filestring %s",parser.GetString(),parser.GetStringContents(),FilePath); parser.unget();
 			
 			//Parse NPC voice definitions.
 			While (Parser.GetString())
-			{//console.printf ("parsing...| string is %s",parser.getstringcontents());
-				
+			{
 				//Check for voice block.
 				If (Compare("Voice",Parser.GetStringContents()))
 				{
@@ -134,20 +132,18 @@ Extend Class KAI_EventHandler
 					Voice.Name = Parser.GetStringContents();
 					//No duplicate voice names allowed.
 					If (FindDuplicateVoice(Voice.Name))
-						ThrowAbortException("KAI_VOICES: %s is a duplicate voice name!",Voice.Name);
-					//console.printf ("voice name is %s",voice.name);
+						Parser.ScriptError ("KAI_VOICES: %s is a duplicate voice name!",Voice.Name);
 					
 					//Get the built-in voice types
 					parser.GetString(); // Skip the { (Opening bracket)
 					If (!Compare("{",Parser.GetStringContents()))
-						ThrowAbortException("KAI_VOICES: No opening bracket on line %d, file path %s, got %s instead.
-						\n\c[Red]Make sure you do not have double voice names!",Parser.GetMessageLine(),FilePath,Parser.GetStringContents());
+						Parser.ScriptError ("KAI_VOICES: No opening bracket, got %s instead.
+						\nMake sure you do not have double voice names!",Parser.GetStringContents());
 					While (Parser.GetString())
 					{
 						If (Compare("}",Parser.GetStringContents())) Break; // End of voice  definition block
 						
 						Name VoiceType = Parser.GetStringContents(); //Get built-in voice type.
-						//console.printf ("parsed voice type is %s",voicetype);
 						Switch (VoiceType)
 						{
 							Case 'See':
@@ -204,12 +200,11 @@ Extend Class KAI_EventHandler
 							Case 'Revive':
 								GetDefaultVoiceSounds (Parser,Voice.Revive,FilePath);
 								Break;
-							Case 'Custom':
-								//NOTE: Special voice type!
+							Case 'Custom': //NOTE: Special voice type!
 								GetCustomVoiceType (Parser,FilePath, Voice);
 								Break;
 							Default:
-								ThrowAbortException("\c[Red]KAI_VOICES: Invalid voice type %s, is it supposed to be custom?",VoiceType);
+								Parser.ScriptError ("KAI_VOICES: Invalid voice type %s, is it supposed to be custom?",VoiceType);
 								Break;
 						}
 					}
@@ -229,7 +224,7 @@ Extend Class KAI_EventHandler
 		Parser.GetString(); //Skip the equals sign.
 		//But we DO need it.
 		If (!Compare("=",Parser.GetStringContents()))
-			ThrowAbortException("KAI_VOICES: No \"=\" separator on line %d, file path %s",Parser.GetMessageLine(),FilePath);
+			Parser.ScriptError ("KAI_VOICES: No \"=\" separator");
 		While (Parser.GetString()) 
 		{
 			Where.Push (Parser.GetStringContents());
@@ -245,16 +240,15 @@ Extend Class KAI_EventHandler
 		
 		//We already have a voice type called that in this voice!
 		If (FindDuplicateVoiceType (Voice,Parser.GetStringContents()))
-			ThrowAbortException("KAI_VOICES: The voice \"%s\" has a duplicate voice name already called \"%s\" in line %d!",Voice.Name,Parser.GetStringContents(),Parser.GetMessageLine());
+			Parser.ScriptError ("KAI_VOICES: The voice \"%s\" has a duplicate voice name already called \"%s\"!",Voice.Name,Parser.GetStringContents());
 		
 		Custom.Name = Parser.GetStringContents(); //Assign custom voice type name.
 		Parser.GetString(); //Skip the equals sign.
 		//But we DO need it.
 		If (!Compare("=",Parser.GetStringContents()))
-			ThrowAbortException("KAI_VOICES: No \"=\" separator on line %d, file path %s",Parser.GetMessageLine(),FilePath);
+			Parser.ScriptError ("KAI_VOICES: No \"=\" separator");
 		While (Parser.GetString()) 
 		{
-			//console.printf ("pushing %s into array",parser.getstringcontents());
 			Custom.Sounds.Push (Parser.GetStringContents());
 			
 			If (!Parser.CheckString(",")) Break; // End of voice type block ahead, cuz the next token isn't a comma.

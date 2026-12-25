@@ -123,7 +123,7 @@ Extend Class KAI_Actor
 		If (!(ExtraFlags & KAIL_NOTEMPSTAND)) bStandStill = Stand;
 	}
 	
-	//TODO: KAI_LookEx() with LookForEnemiesEx() and features like target sorting (distance, threat level, speed, etc).
+	//TODO: KAI_LookEx() with LookForEnemiesEx() and features like target sorting (distance, threat level, speed, etc). Maybe even built-in voice support... or probably not?
 	
 	Enum KAIChaseFlags
 	{

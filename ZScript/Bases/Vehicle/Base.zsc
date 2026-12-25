@@ -41,7 +41,7 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		//+AvoidMelee;
 		+Telestomp;
 		+NoInfightSpecies;
-		+DontMorph; //This is just here because ZDoom's morphing code is a mess internally, and having any of the vehicles morph would definitely break something.
+		+DontMorph; //This is just here because having any of the vehicles morph would definitely break something.
 		+DontDrain; //How would you suck the life out of an inanimate object ?
 		+DontCorpse; //Keeps the vehicles' normal collision even after they are destroyed.
 		+NoBlood; //https://www.youtube.com/watch?v=K63AVSCPcSI

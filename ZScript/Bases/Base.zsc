@@ -29,6 +29,14 @@ Class KAI_TestImp : KAI_Humanoid// Replaces DoomImp
 		+AvoidHazards; //All KAI_Actors have this on by default but whatever.
 		KAI_Actor.ThreatLevelThreshold THREAT_DANGEROUS;
 	}
+	
+	Override Void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		KAI_TargetForgetTimer timer = KAI_TargetForgetTimer(AddBehavior ('KAI_TargetForgetTimer'));
+		if (timer) timer.searchtime = gameticrate*5;
+	}
+	
 	//Syayates <--- Dyslexya
 	States
 	{

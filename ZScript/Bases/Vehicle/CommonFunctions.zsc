@@ -280,7 +280,7 @@ Extend Class KAI_BaseVehicle
 		//Temporarily store the aggro multiplier that is changed by the fear code. Then reset it after ShouldAttack() finishes.
 		Double OldAggro = MissileChanceMult;
 		
-		//ZScript exports of different segments of GZDooms' native AI code. This is the stuff not needed for movement.
+		//ZScript exports of different segments of UZDooms' native AI code. This is the stuff not needed for movement.
 		KAI_Chase_PreChecks(ChaseFlags);
 		KAI_Chase_FriendsAttackPlayerEnemies(ChaseFlags); //This and Chase_Retarget are handled here, so the fear checks below work properly.
 		KAI_Chase_Retarget(ChaseFlags,Flags & LVC_MAKEFRIENDSIDLE);

@@ -245,16 +245,61 @@ Class KAI_HeadlightSystem : KAI_Behavior
 	
 }
 
-/*
-NPC CHASE TIMER DESIGN:
-Port the HandleChaseTimer() whatever crap from KAI_BaseVehicle to a behavior. The behavior can then be accessed elsewhere, such as optional access by KAI_LandVehicleChase().
-This will also ensure that the timer always increments per tick instead of weird nonsense like "oh actually setting the time to 30 is more like 120 because it runs every
-4 tics after every stat-" no, fuck off.
-The sight check could perhaps be customizable, both in terms of parameters passed to it like LookExPrams or whatever, and setting an interval to cause too much overhead.
-
-Try using the behaviors' age as the timer, with it reinitializing when the target is found again.
-
-MAYDO: Also, perhaps I could make it a more general current target search tracker. Like storing the position the target was last seen at.
-*/
-
-//Class KAI_BasicTargetSea
+//Keeps track of how long the owners' target has been out of sight. If they've been out of sight for longer than the specified threshold. Then the owners' target pointer is cleared.
+Class KAI_TargetForgetTimer : KAI_Behavior
+{
+	Int SearchTime; //How long the targt can be out of sight before being forgotten.
+	StateLabel StayState; //If the owner is a KAI actor and we are flagged to put them back to ORDER_STAY upon forgetting, put them in this state label.
+	LookExParams SightParams; //Check for the min and maxdist and FOV for the IsVisible(Target) check.
+	Int SightInterval; //Only do the sight check once every X tics.
+	Bool Freeze; //Stop running.
+	
+	Int Timer;
+	Vector3 LastSeenPos; //What position the target was last seen at. 
+	
+	ForgetTimerFlags Flags;
+	Enum ForgetTimerFlags
+	{
+		FTF_STAYONFORGET	= 1 << 1, /*If the Owner is a KAI actor, and they have their current order set to ORDER_STAY. Then when they lose their target,
+		they'll go to the StayState state label. If none is specified, it defaults to the SpawnState instead.*/
+		//MAYDO: Flag to still count out of sight targets as in sight if they can still be seen from their LastSeenPos? Not sure what the utility would be though.
+	}
+	
+	//Forget target.
+	Override Void Reinitialize()
+	{
+		Super.Reinitialize();
+		
+		If (Owner)
+		{
+			Owner.A_ClearTarget();
+			If (Flags & FTF_STAYONFORGET && Owner Is "KAI_Actor" && KAI_Actor(Owner).CurrentOrder == KAI_Actor(Owner).ORDER_STAY)
+			{
+				//Go to StayState, or the SpawnState if there's no StayState.
+				If (StayState) Owner.SetStateLabel (StayState);
+				Else Owner.SetState (Owner.SpawnState);
+			}
+		}
+		
+		Timer = SearchTime; //NOTE: This does make the timer loop while there's no target but whatever. It resets when there IS one anyway.
+	}
+	
+	Override Void Tick()
+	{
+		Super.Tick();
+		
+		If (!Owner || IsPatrolling(Owner) || Freeze || Owner.IsFrozen()) Return; //Ignore when patrolling, no forgeting your routes!
+		
+		//No/Dead target or it's still in sight.
+		While (IsDead(Owner.Target) || (SightInterval && GetAge() & SightInterval == 0 || Owner.IsVisible (Owner.Target,Owner.bLookAllAround,SightParams)))
+		{
+			Timer = SearchTime;
+			If (Owner.Target) LastSeenPos = Owner.Target.Pos;
+			Return;
+		}
+		
+		//Took too long to find the target again!
+		If (--Timer <= 0)
+			Reinitialize();
+	}
+}

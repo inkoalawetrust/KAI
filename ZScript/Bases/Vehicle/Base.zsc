@@ -74,26 +74,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	//Return the location that the vehicles' attack will hit at.
 	Override Vector3 GetAttackLocation() {Return (Double.NaN,Double.NaN,Double.NaN);} //Vehicles have no attacks by default. So not attack location is returned.
 	
-	//Should the vehicle stay still and attack ? The base actor class simply houses the most basic conditional check for this.
-	//CheckSightFrom is the actor whose sight to their target is checked, to determine if the vehicle can shoot.
-	Virtual Bool StayStillAndShoot (Actor CheckSightFrom)
-	{
-		If (StayStillDelay) Return False; //Too soon
-		If (Turret && Turret.bDontStayAround) Return False; //Turret told you to not stop.
-		If (Turret && Turret.ElevationState != Turret.ELEVATION_INBOUNDS) Return False; //The turrets' target is too high up or low down to shoot.
-		If (IsPatrolling (Self) && bChaseGoal) Return False; //Don't stop if patrolling and "Don't Chase Goal" is on.
-		
-		Double Distance = (RetreatRange > 0) ? RetreatRange : 512; //Fall back to a distance of 512 MU if the vehicle is set to not retreat.
-		//Check if you are far enough from your nearest enemy or target.
-		Actor Whomstve = (NearestEnemy ? NearestEnemy : Target);
-		If ((Whomstve && Distance3DSquared (Whomstve) >= (Distance*Distance)*1.2))
-		{
-			If (CheckSightFrom && CheckSightFrom.Target && CheckSightFrom.CheckSight (CheckSightFrom.Target))
-				Return True;
-		}
-		Return False;
-	}
-	
 	//Called when the vehicles' turret is killed. Returns the turret that was killed as well, which should logically just be the vehicles' Turret pointer.
 	Virtual Void OnTurretDeath (Actor DeadTurret, Bool Removed = False){}
 	
@@ -144,9 +124,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 			OnGroundImpact(LastTickFallVel, IMFALLINGOVERHERE);
 			LastTickFallVel = 0;
 		}
-		
-		If (StayStillDelay)
-			StayStillDelay--;
 	}
 	
 	Override Bool CanCollideWith (Actor Other, Bool Passive)
@@ -211,9 +188,7 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	//AI variables
 	HazardInfo StrongestHazard; //The strongest hazard currently in range, if any.
 	Actor NearestEnemy; //The enemy closest to the vehicle, if any.
-	//TODO: Replace this with something like a StayStillTimer or something ugh.
 	Int ChaseTimer; //Makes the vehicle only chase its' target for a certain amount of time after it goes out of sight. Is also used to determine how long turreted vehicles stay in one place.
-	Int StayStillDelay; //How long before the vehicle can stand still to attack again.
 	State RetreatState; //The state the vehicle enters when retreating.
 	
 	//Internal variables
@@ -252,32 +227,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	Property MaxCorpseHeight : MaxCorpseHeight;
 	Double MinSurfaceImpactVel;
 	Property SurfaceImpactThreshold : MinSurfaceImpactVel;
-	
-	States
-	{
-		StickAround: //Generic state shared by all vehicles, for when they are far enough from any enemies to be able to just sit and let their turrets do the work.
-			#### # 0
-			{
-				//Face sideways from your target, if any.
-				If (Target)
-				{
-					A_FaceTarget ();
-					Angle += RandomPick (75,80,85,90,95,100,105);
-				}
-			}
-			#### # 4 //If an enemy has gotten too close, the turret can't attack, or enough time has passed, then stop standing around.
-			{
-				If (ChaseTimer <= 0 || FindNearestEnemy (RetreatRange/1.4) || Turret && (!Turret.CanAttack() || Turret.bDontStayAround))
-				{
-					ChaseTimer = 0;
-					Return ResolveState ("See");
-				}
-				
-				ChaseTimer--;
-				Return State (Null);
-			}
-			Goto StickAround+1;
-	}
 }
 
 Class KAI_BaseTurret : KAI_BaseVehicle Abstract
@@ -374,8 +323,6 @@ Class KAI_BaseTurret : KAI_BaseVehicle Abstract
 		
 		Return True;
 	}
-	
-	Override Bool StayStillAndShoot(Actor CheckSightFrom) {Return False;} //Turrets already can't move lol.
 	
 	Override Void Tick()
 	{

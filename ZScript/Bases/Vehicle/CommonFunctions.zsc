@@ -367,9 +367,6 @@ Extend Class KAI_BaseVehicle
 		}
 		
 		If (!(Flags & LVC_NOTURRETRETARGET)) RetargetVehicleHull(); //If targeting another vehicles' turret. See if targeting the vehicle itself would be better.
-		Actor CheckFrom = Turret; //Check from the turret if you should maybe stay still and shoot.
-		If (!CheckFrom) CheckFrom = Self; //If you have no turret, check from yourself.
-		If (StayStillAndShoot (CheckFrom)) Return;
 		
 		If (ShouldAttack()) //Run the unique attack decision code of the vehicle.
 		{

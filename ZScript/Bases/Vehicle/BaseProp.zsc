@@ -40,8 +40,6 @@ Class KAI_BaseProp : KAI_BaseVehicle Abstract
 		Actor.Tick();
 	}
 	
-	Override Bool StayStillAndShoot(Actor CheckSightFrom) {Return False;}
-	
 	Bool User_Destructible; //Is the prop destroyable ?
 	Bool User_IdleSound; //Does this prop vehicle play the idle sound that its' NPC version plays ?
 }

@@ -257,13 +257,12 @@ Class KAI_BaseTurret : KAI_BaseVehicle Abstract
 	
 	Private Int TurretFlags;
 	FlagDef FallOnDeath : TurretFlags, 0; //Turret detached from its' vehicle upon death.
-	FlagDef DontStayAround : TurretFlags, 1; //Used to make the turret not make the vehicle stop to sit around and let the turret shoot, even if the latter has a target.
-	//Note: If your turret has bTransferDamage, any splash damage the vehicle itself receives will be effectively doubled due to the damage transfer.
-	//If you do not want this unintended consequence of the flag, then give the turret the +NORADIUSDMG flag !
-	FlagDef TransferDamage : TurretFlags, 2; //The turret will transfer damage taken to its' master (The vehicle it's on). Instead of taking any of its' own.
-	FlagDef NoCombatTraverse : TurretFlags, 3; //The stock combat traverse code will not run, can be used to give the turret its' own turn logic when firing.
+	//NOTE: If your turret has bTransferDamage, any splash damage the vehicle itself receives will be effectively doubled due to the damage transfer.
+	//If you do not want this unintended consequence of the flag, then give the turret the +NORADIUSDMG flag!
+	FlagDef TransferDamage : TurretFlags, 1; //The turret will transfer damage taken to its' master (The vehicle it's on). Instead of taking any of its' own.
+	FlagDef NoCombatTraverse : TurretFlags, 2; //The stock combat traverse code will not run, can be used to give the turret its' own turn logic when firing.
 	//FlagDef AltTurnSoundLogic : TurretFlags, 4; //The turn sound loops & increases or decreases in volume based on on how much it has turned since last tick.
-	FlagDef TurnSoundNoStop : TurretFlags, 4; //The turn sound will wait for the last one to stop. Instead of playing every tick the angle diff is big enough.
+	FlagDef TurnSoundNoStop : TurretFlags, 3; //The turn sound will wait for the last one to stop. Instead of playing every tick the angle diff is big enough.
 	
 	//Turret turning variables and properties.
 	Double MaxPitch, MinPitch, TurnAmount, TurnSoundRadius, CombatAngleTurnRate, CombatPitchTurnRate;

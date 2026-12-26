@@ -5,7 +5,7 @@
 	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
 	//DEFINITELY move the ChaseTimer nonsense and its function into a behavior. That way anything can use it too. Which would help me too, like not copy and pasting the same chase timer code from the vehicle base to my marines.
 	//Make the falling and ground impact on KAI_BaseVehicle into a behavior.
-	//Make the locational damage above into a behavior too probably lol.
+	//Make the locational damage outlined in the root ZScript file into a behavior too probably lol.
 	//Footstep behavior
 
 //Base behavior class. Has some QOL stuff and also can be inherited from if you want BehaviorIterators that look for any child of KAI_Behavior to also count your behavior.

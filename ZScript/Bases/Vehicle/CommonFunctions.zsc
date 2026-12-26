@@ -375,36 +375,6 @@ Extend Class KAI_BaseVehicle
 			Return; //End the function if the vehicle should attack.
 		}
 		MissileChanceMult = OldAggro; //Reset aggression chance.
-		
-		HandleChaseTimer();
-	}
-	
-	Void HandleChaseTimer() //Made into a separate function so it can be called independently by turrets and such.
-	{
-		//Vehicles eventually stop chasing their target after it's out of sight for long enough.
-		If (SearchTime > 0)
-		{
-			If (ChaseTimer >= SearchTime)
-			{
-				A_ClearTarget();
-				ChaseTimer = 0;
-				//Vehicles ordered to stay also go back to standing still once the timer runs out.
-				If (CurrentOrder == ORDER_STAY)
-				{
-					SetStateLabel ("Spawn");
-					Return;
-				}
-			}
-			
-			If (!IsPatrolling(Self))
-			{
-				If (!Target || Target && !CheckSight (Target,SF_SEEPASTBLOCKEVERYTHING))
-					ChaseTimer++;
-				//Target is visible again, reset the timer.
-				Else
-					ChaseTimer = 0;
-			}
-		}
 	}
 	
 	//As a friendly vehicle, only follow the player until within a certain distance from them, to prevent the player from being dogpiled by vehicles.

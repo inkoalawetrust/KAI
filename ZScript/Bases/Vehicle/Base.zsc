@@ -205,8 +205,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	Property VehicleTurret : VehicleTurret;
 	Double RetreatRange; //If an enemy is within this range, drive away.
 	Property RetreatRange : RetreatRange;
-	Int SearchTime; //How much time the vehicle spends looking for its target. The timer resets every time the target is in sight. And decrements with every chase call.
-	Property SearchTime : SearchTime;
 	Vector3 TurretOffsets; //The offsets of the turret relative to the vehicle.
 	Property TurretOffsets : TurretOffsets;
 	

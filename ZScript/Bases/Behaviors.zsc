@@ -3,7 +3,6 @@
 	//Move over the target position tracking into its' own behavior.
 	//Make a behavior for tracking where the target (or multiple targets) were last seen before going out of sight, for AI behaviors such as heading there and suppressive fire.
 	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
-	//DEFINITELY move the ChaseTimer nonsense and its function into a behavior. That way anything can use it too. Which would help me too, like not copy and pasting the same chase timer code from the vehicle base to my marines.
 	//Make the falling and ground impact on KAI_BaseVehicle into a behavior.
 	//Make the locational damage outlined in the root ZScript file into a behavior too probably lol.
 	//Footstep behavior
@@ -248,15 +247,11 @@ Class KAI_HeadlightSystem : KAI_Behavior
 //Keeps track of how long the owners' target has been out of sight. If they've been out of sight for longer than the specified threshold. Then the owners' target pointer is cleared.
 Class KAI_TargetForgetTimer : KAI_Behavior
 {
-	Int SearchTime; //How long the targt can be out of sight before being forgotten.
+	Int SearchTime; //How long the target can be out of sight before being forgotten.
 	StateLabel StayState; //If the owner is a KAI actor and we are flagged to put them back to ORDER_STAY upon forgetting, put them in this state label.
 	LookExParams SightParams; //Check for the min and maxdist and FOV for the IsVisible(Target) check.
 	Int SightInterval; //Only do the sight check once every X tics.
 	Bool Freeze; //Stop running.
-	
-	Int Timer;
-	Vector3 LastSeenPos; //What position the target was last seen at. 
-	
 	ForgetTimerFlags Flags;
 	Enum ForgetTimerFlags
 	{
@@ -264,6 +259,10 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 		they'll go to the StayState state label. If none is specified, it defaults to the SpawnState instead.*/
 		//MAYDO: Flag to still count out of sight targets as in sight if they can still be seen from their LastSeenPos? Not sure what the utility would be though.
 	}
+	
+	Int Timer;
+	Vector3 LastSeenPos; //What position the target was last seen at.
+	Bool HadTargetLastTick;
 	
 	//Forget target.
 	Override Void Reinitialize()
@@ -284,11 +283,24 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 		Timer = SearchTime; //NOTE: This does make the timer loop while there's no target but whatever. It resets when there IS one anyway.
 	}
 	
+	Override Void TransferredOwner (Actor OldOwner)
+	{
+		Super.TransferredOwner (OldOwner);
+		
+		Reinitialize();
+		HadTargetLastTick = Owner.Target;
+	}
+	
 	Override Void Tick()
 	{
 		Super.Tick();
 		
 		If (!Owner || IsPatrolling(Owner) || Freeze || Owner.IsFrozen()) Return; //Ignore when patrolling, no forgeting your routes!
+		
+		If (!HadTargetLastTick && Owner.Target) //Reset timer if we just got a target. Separate from the while loop in case we *heard* instead of seeing them.
+			Timer = SearchTime;
+		
+		HadTargetLastTick = Owner.Target;
 		
 		//No/Dead target or it's still in sight.
 		While (IsDead(Owner.Target) || (SightInterval && GetAge() & SightInterval == 0 || Owner.IsVisible (Owner.Target,Owner.bLookAllAround,SightParams)))

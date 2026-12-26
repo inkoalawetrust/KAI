@@ -1,11 +1,14 @@
 //Behavior module ideas, for the next KAI version release.
+//New behaviors
 	//Make a multi-target and priority queue system. Like, for having NPCs optionally target multiple enemies and sort them by some heuristic to focus on more than one target.
-	//Move over the target position tracking into its' own behavior.
-	//Make a behavior for tracking where the target (or multiple targets) were last seen before going out of sight, for AI behaviors such as heading there and suppressive fire.
-	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
-	//Make the falling and ground impact on KAI_BaseVehicle into a behavior.
+	/*Make a behavior for tracking where the target (or multiple targets) were last seen before going out of sight, for AI behaviors such as heading there and suppressive fire.
+	NOTE: KAI_TargetForgetTimer does this for one target. But maybe this should still be a separate behavior using the multi-target tracker to get a list of targets to sight check.
+	NOTE: Actually, maybe for splitting the "last, current pos" tracking used by the target prediction into a behavior. I could also have it optionally be this behavior I want, that makes sense yeah.*/
+	//Footstep behavior, including terrain splashing.
 	//Make the locational damage outlined in the root ZScript file into a behavior too probably lol.
-	//Footstep behavior
+//Refactors
+	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
+	//Move over the target position tracking into its' own behavior.
 
 //Base behavior class. Has some QOL stuff and also can be inherited from if you want BehaviorIterators that look for any child of KAI_Behavior to also count your behavior.
 Class KAI_Behavior : Behavior
@@ -314,4 +317,90 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 		If (--Timer <= 0)
 			Reinitialize();
 	}
+}
+
+//Keeps track of the actors' Z and calls OnGroundImpact if they touch something by falling down fast enough. Useful for producing ground impact effects.
+//This is just a base class, you should inherit from it to define what you want happening when the actor hits something below it.
+Class KAI_GroundImpactBehavior : KAI_Behavior Abstract //NOTE: The abstract keyword doesn't prevent you from spawning such behaviors lmao.
+{
+	Double SurfaceImpactThreshold; //If the owner fell down faster than this in the previous tick, then run the impact event.
+	Double LastTickFallVel; //And absolute value of how fast the actor last moved down.
+	
+	Override Void Tick()
+	{
+		If (!Owner || Owner.IsFrozen()) Return;
+		
+		If (Owner.Vel.Z <= 0) LastTickFallVel = Clamp(Owner.Vel.Z,INT.MIN,0); //Only count moving DOWN.
+		Else LastTickFallVel = 0;
+		Super.Tick();
+		
+		//We AREN'T going fast enough to trigger a ground impact. Skip the expensive kludges.
+		If (!(LastTickFallVel <= -SurfaceImpactThreshold)) Return;
+		
+		/*KLUDGE: When this was just code in KAI_BaseVehicle's Tick(), we could just compare the current Z vel against last ticks' and see if "Owner.Vel.Z ~== 0".
+		But behaviors tick BEFORE the actors' velocity is updated, so instead of just checking that we have to do  expensive collision checks and shit
+		and predict how fast it'll fall next tick. Instead of just a cheap first-principles "an impact is a sudden deceleration, so just compare two numbers."*/
+		Double FutureVelZ = LastTickFallVel - (Level.Gravity * Owner.CurSector.Gravity * 0.00125);
+		Double LastZ = Owner.Pos.Z;
+		Owner.SetZ(Owner.Pos.Z + FutureVelZ);
+		Bool WillHitGround = (Owner.Pos.Z <= Owner.FloorZ || !Owner.TestMobjZ(True) || Owner.Pos.Z <= Owner.GetZAt ()); //The eagle has landed.
+		Owner.SetZ (LastZ); //Go back up.
+		
+		//Run fall impact code.
+		If (WillHitGround && LastTickFallVel && LastTickFallVel <= -SurfaceImpactThreshold)
+		{
+			//Get victims under the actor.
+			Array <Actor> IMFALLINGOVERHERE;
+			Vector3 RealPos = Owner.Pos;
+			Owner.SetOrigin (Owner.Pos.PlusZ(LastTickFallVel),False); //Move down the vehicle as if it never stopped, to check for blocking actors in the way.
+			BlockThingsIterator Blockers = BlockThingsIterator.Create(Owner);
+			While (Blockers.Next())
+			{
+				//Blocking actor found.
+				If (Blockers.Thing && Blockers.Thing != Owner && IsCollidable(Blockers.Thing,Owner) && CheckHitboxIntersection(Owner,Blockers.Thing))
+					IMFALLINGOVERHERE.Push(Blockers.Thing);
+			}
+			Owner.SetOrigin (RealPos,False);
+			Owner.SetOrigin (Owner.Pos.PlusZ(FutureVelZ),True);
+			OnGroundImpact(LastTickFallVel, IMFALLINGOVERHERE); //Impact event.
+			LastTickFallVel = 0;
+		}
+	}
+	
+	/* The original, much cleaner Tick() override from KAI_BaseVehicle. Maybe one day behaviors can be made to tick after actor physics runs or something
+	so that I can just use this.
+	Override Void Tick()
+	{
+		If (Vel.Z <= 0) LastTickFallVel = Abs(Vel.Z);
+		Else LastTickFallVel = 0;
+		Super.Tick();
+		
+		If (IsFrozen()) Return;
+		
+		//Run fall impact code.
+		//TODO: Make this shit a behavior. It makes sense anyway, other non-vehicle things could use it too.
+		If (Vel.Z ~== 0 && LastTickFallVel && LastTickFallVel >= MinSurfaceImpactVel)
+		{
+			//Get victims under the vehicle.
+			Array <Actor> IMFALLINGOVERHERE;
+			Vector3 RealPos = Pos;
+			SetOrigin (Pos.PlusZ(-LastTickFallVel),False); //Move down the vehicle as if it never stopped, to check for blocking actors in the way.
+			BlockThingsIterator Blockers = BlockThingsIterator.Create(Self);
+			While (Blockers.Next())
+			{
+				//Blocking actor found.
+				If (Blockers.Thing && Blockers.Thing != Self && IsCollidable(Blockers.Thing,Self) && CheckHitboxIntersection(Self,Blockers.Thing))
+					IMFALLINGOVERHERE.Push(Blockers.Thing);
+			}
+			SetOrigin (RealPos,False);
+			OnGroundImpact(LastTickFallVel, IMFALLINGOVERHERE);
+			LastTickFallVel = 0;
+		}
+	}
+	*/
+	
+	//Run something when the actor hits the ground above a sufficient Z velocity threshold.
+	//ImpactVel: How fast did the impact occur?
+	//InTheWay: If the vehicle was/is to be stopped by an actor or more below its' hitbox, who are they?
+	Virtual Void OnGroundImpact (Double ImpactVel, Array<Actor> InTheWay){}
 }

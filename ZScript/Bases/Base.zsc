@@ -13,7 +13,7 @@ Class KAI_TestImp : KAI_Humanoid// Replaces DoomImp
 		Health 60;
 		Radius 20;
 		Height 56;
-		Mass 100;
+		Mass 10000; //big chungus
 		Speed 8;
 		PainChance 200;
 		Monster;
@@ -35,6 +35,9 @@ Class KAI_TestImp : KAI_Humanoid// Replaces DoomImp
 		Super.PostBeginPlay();
 		KAI_TargetForgetTimer timer = KAI_TargetForgetTimer(AddBehavior ('KAI_TargetForgetTimer'));
 		if (timer) timer.searchtime = gameticrate*5;
+		/*Let ImpactFX = KAI_GroundImpactBehavior(AddBehavior ('KAI_GroundImpactBehavior'));
+		If (ImpactFX)
+			ImpactFX.SurfaceImpactThreshold = 10;*/
 	}
 	
 	//Syayates <--- Dyslexya

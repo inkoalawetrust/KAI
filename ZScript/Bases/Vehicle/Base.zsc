@@ -95,37 +95,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 		SpawnVehicleTurret();
 	}
 	
-	Protected Double LastTickFallVel;
-	
-	Override Void Tick()
-	{
-		If (Vel.Z <= 0) LastTickFallVel = Abs(Vel.Z);
-		Else LastTickFallVel = 0;
-		Super.Tick();
-		
-		If (IsFrozen()) Return;
-		
-		//Run fall impact code.
-		//TODO: Make this shit a behavior. It makes sense anyway, other non-vehicle things could use it too.
-		If (Vel.Z ~== 0 && LastTickFallVel && LastTickFallVel >= MinSurfaceImpactVel)
-		{
-			//Get victims under the vehicle.
-			Array <Actor> IMFALLINGOVERHERE;
-			Vector3 RealPos = Pos;
-			SetOrigin (Pos.PlusZ(-LastTickFallVel),False); //Move down the vehicle as if it never stopped, to check for blocking actors in the way.
-			BlockThingsIterator Blockers = BlockThingsIterator.Create(Self);
-			While (Blockers.Next())
-			{
-				//Blocking actor found.
-				If (Blockers.Thing && Blockers.Thing != Self && IsCollidable(Blockers.Thing,Self) && CheckHitboxIntersection(Self,Blockers.Thing))
-					IMFALLINGOVERHERE.Push(Blockers.Thing);
-			}
-			SetOrigin (RealPos,False);
-			OnGroundImpact(LastTickFallVel, IMFALLINGOVERHERE);
-			LastTickFallVel = 0;
-		}
-	}
-	
 	Override Bool CanCollideWith (Actor Other, Bool Passive)
 	{
 		//Stops the turret from preventing vehicles from going up slopes and steps due to the turret getting in the way.
@@ -223,8 +192,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	Double MaxCorpseRadius, MaxCorpseHeight; //The maximum dimensions of a corpse that the vehicle can crush, anything above this can't be crushed.
 	Property MaxCorpseRadius : MaxCorpseRadius;
 	Property MaxCorpseHeight : MaxCorpseHeight;
-	Double MinSurfaceImpactVel;
-	Property SurfaceImpactThreshold : MinSurfaceImpactVel;
 }
 
 Class KAI_BaseTurret : KAI_BaseVehicle Abstract

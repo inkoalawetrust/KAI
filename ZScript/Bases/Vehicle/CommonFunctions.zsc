@@ -371,7 +371,6 @@ Extend Class KAI_BaseVehicle
 		If (ShouldAttack()) //Run the unique attack decision code of the vehicle.
 		{
 			MissileChanceMult = OldAggro; //Reset aggression chance.
-			ChaseTimer = 0;
 			Return; //End the function if the vehicle should attack.
 		}
 		MissileChanceMult = OldAggro; //Reset aggression chance.

@@ -7,7 +7,7 @@
 	//Footstep behavior, including terrain splashing.
 	//Make the locational damage outlined in the root ZScript file into a behavior too probably lol.
 //Refactors
-	//Possibly move all the projectile deflection crap on KAI_Actor into a dedicated, optional behavior instead.
+	//Possibly move all the projectile deflection crap (like the deflection properties and OnProjectileDeflect()) on KAI_Actor and KAI_DataToken into a dedicated, optional behavior instead.
 	//Move over the target position tracking into its' own behavior.
 
 //Base behavior class. Has some QOL stuff and also can be inherited from if you want BehaviorIterators that look for any child of KAI_Behavior to also count your behavior.

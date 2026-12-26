@@ -49,7 +49,8 @@ Script "KAI_Token_GetVelocityMonster" (Void)
 }
 
 //Deflection parameter setters and getters.
-//TODO: ADD THE ABILITY TO SET AND READ DEFLECTION VECTOR VALUES, SEE IF THAT'S EVEN DOABLE THROUGH ACS WITH DEFLECTIONFUNNEL.X/Y/Z/W
+//TODO: Remove this once the deflection stuff is moved to behaviors.
+//TODO (Old): ADD THE ABILITY TO SET AND READ DEFLECTION VECTOR VALUES, SEE IF THAT'S EVEN DOABLE THROUGH ACS WITH DEFLECTIONFUNNEL.X/Y/Z/W
 Script "KAI_Token_SetDeflectChance" (Int Set)
 {
 	If (!CalledFromToken()) Terminate;

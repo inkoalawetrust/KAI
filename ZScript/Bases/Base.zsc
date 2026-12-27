@@ -810,7 +810,28 @@ Class KAI_EventHandler : EventHandler
 			Else
 				Console.Printf ("\c[Yellow]KAI_TestLineTracer: No tracer to fire specified.");
 		}
-		//TODO: KAI_GetBehaviors command, maybe with some way to get settings if possible, though it'd have to be whatever default stuff KAI_Behavior might get in the future.
+		Else If (Command[0] ~== "KAI_GetBehaviors")
+		{
+			FLineTraceData MoFind;
+			Double PlrHeight = PlrMo.Height * 0.5 - PlrMo.Floorclip + PlrMo.AttackZOffset*Players[E.Player].CrouchFactor;
+			PlrMo.LineTrace (PlrMo.Angle,PLAYERMISSILERANGE,PlrMo.Pitch,TRF_THRUHITSCAN|TRF_SOLIDACTORS,PlrHeight,data:MoFind);
+			If (MoFind.HitActor)	
+			{
+				Console.Printf ("\c[Green]KAI_GetBehaviors: Printing all the behaviors that %p (%s) has:",MoFind.HitActor,MoFind.HitActor.GetClassName());
+				
+				ForEach (Behavior : BehaviorIterator.CreateFrom (MoFind.HitActor))
+				{
+					If (Behavior)
+					{
+						String BehInfo;
+						BehInfo.AppendFormat ("\c[Green]Behavior name: %s | Pointer: %p | Behavior parent class:%s | Is KAI_Behavior %d",Behavior.GetClassName(),Behavior,Behavior.GetParentClass().GetClassName(),(Behavior Is "KAI_Behavior"));
+						If (Behavior Is "KAI_Behavior")
+							BehInfo.AppendFormat (" | KAI_Behavior age: %d",KAI_Behavior(Behavior).GetAge());
+						Console.Printf (BehInfo);
+					}
+				}
+			}
+		}
 	}
 	
 	//Actor lists

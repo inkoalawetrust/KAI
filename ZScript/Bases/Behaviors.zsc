@@ -309,13 +309,15 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 		
 		//Only check sight every SightInterval tics, but always check a new target right away.
 		If (GotTarget || !SightInterval || GetAge() % SightInterval == 0)
+		{
 			TargetSeen = Owner.IsVisible (Owner.Target,Owner.bLookAllAround,SightParams);
+			If (TargetSeen) LastSeenPos = Owner.Target.Pos; //Only when actually seen, not while assumed to still be in sight between checks.
+		}
 		
 		//Dead target or it's still in sight.
 		If (IsDead(Owner.Target) || TargetSeen)
 		{
 			Timer = SearchTime;
-			If (Owner.Target) LastSeenPos = Owner.Target.Pos;
 			Return;
 		}
 		

@@ -265,6 +265,7 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 	
 	Int Timer;
 	Vector3 LastSeenPos; //What position the target was last seen at.
+	Bool TargetSeen; //Result of the last sight check.
 	Bool HadTargetLastTick;
 	
 	//Forget target.
@@ -300,16 +301,23 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 		
 		If (!Owner || IsPatrolling(Owner) || Freeze || Owner.IsFrozen()) Return; //Ignore when patrolling, no forgeting your routes!
 		
-		If (!HadTargetLastTick && Owner.Target) //Reset timer if we just got a target. Separate from the while loop in case we *heard* instead of seeing them.
+		Bool GotTarget = !HadTargetLastTick && Owner.Target;
+		If (GotTarget) //Reset timer if we just got a target. Separate from the sight check in case we *heard* instead of seeing them.
 			Timer = SearchTime;
 		
 		HadTargetLastTick = Owner.Target;
 		
-		//No/Dead target or it's still in sight.
-		While (IsDead(Owner.Target) || (SightInterval && GetAge() & SightInterval == 0 || Owner.IsVisible (Owner.Target,Owner.bLookAllAround,SightParams)))
+		//Only check sight every SightInterval tics, but always check a new target right away.
+		If (GotTarget || !SightInterval || GetAge() % SightInterval == 0)
+		{
+			TargetSeen = Owner.IsVisible (Owner.Target,Owner.bLookAllAround,SightParams);
+			If (TargetSeen) LastSeenPos = Owner.Target.Pos; //Only when actually seen, not while assumed to still be in sight between checks.
+		}
+		
+		//Dead target or it's still in sight.
+		If (IsDead(Owner.Target) || TargetSeen)
 		{
 			Timer = SearchTime;
-			If (Owner.Target) LastSeenPos = Owner.Target.Pos;
 			Return;
 		}
 		

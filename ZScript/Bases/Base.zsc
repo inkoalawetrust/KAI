@@ -536,17 +536,6 @@ Class KAI_Actor : Actor Abstract
 	Property FlightDeceleration : FlightDeceleration;
 	Property FlightWrongDirFactor : FlightWrongDirFactor;
 	
-	//Deflection properties
-	//MAYDO: This deflection stuff could probably be made into a behavior like I want to do with the target tracking?
-	Int DeflectionChance;
-	Property DeflectionChance : DeflectionChance;
-	Double DeflectDamageFactor;
-	Property DeflectDamageFactor : DeflectDamageFactor;
-	Double DeflectSlowDownFactor;
-	Property DeflectSlowDownFactor : DeflectSlowDownFactor;
-	Vector4 DeflectionFunnel;
-	Property DeflectionFunnel : DeflectionFunnel;
-	
 	Private Int NPCFlags;
 	FlagDef NoTargetPrediction : NPCFlags, 0; //The NPC will not calculate its' targets' movement and lead its' shots.
 	FlagDef MovesWithVelocity : NPCFlags, 1; //Specifies that the NPC moves using real momentum, like players. For the target prediction code, does nothing else on its' own.
@@ -825,7 +814,7 @@ Class KAI_EventHandler : EventHandler
 					If (Behavior)
 					{
 						String BehInfo;
-						BehInfo.AppendFormat ("\c[Green]Behavior name: %s | Pointer: %p | Behavior parent class:%s | Is KAI_Behavior %d",Behavior.GetClassName(),Behavior,Behavior.GetParentClass().GetClassName(),(Behavior Is "KAI_Behavior"));
+						BehInfo.AppendFormat ("\c[Green]Behavior name: %s | Pointer: %p | Behavior parent class: %s | Is KAI_Behavior %d",Behavior.GetClassName(),Behavior,Behavior.GetParentClass().GetClassName(),(Behavior Is "KAI_Behavior"));
 						If (Behavior Is "KAI_Behavior")
 							BehInfo.AppendFormat (" | KAI_Behavior age: %d",KAI_Behavior(Behavior).GetAge());
 						Console.Printf (BehInfo);

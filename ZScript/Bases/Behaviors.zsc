@@ -252,7 +252,7 @@ Class KAI_HeadlightSystem : KAI_Behavior
 bounce off them, if at all. This works independently of the vanilla reflection flags and such.*/
 /*DOCUMENT: Once this is done, move the documentation I've already written for the deflection properties and OnProjectileDeflect from the KAI_Actor documentation to
 the documentation for this behavior. Since it'll be functionally identical anyway.*/
-Class KAI_DeflectionSystem : KAI_Behavior Abstract
+Class KAI_DeflectionSystem : KAI_Behavior
 {
 	Int DeflectionChance; //Chance of deflection, usually between 0-255 or so. With higher values meaning higher chance.
 	Double DeflectDamageFactor; //A multiplier for how much the damage is decreased (or INCREASED) on the owner if a deflection happens.
@@ -260,6 +260,7 @@ Class KAI_DeflectionSystem : KAI_Behavior Abstract
 	Vector4 DeflectionFunnel; //The Left/Right and Top/Bottom dimensions of the funnel within which the projectile randomly deflects away.
 	
 	//HACK: The deflection funnel has to be a function return instead of passed by reference because UZDoom is broken and doesn't support that for vectors.
+	//NOTE: If you do not care for any custom deflection logic beyond the parameters above. You can just give an actor this behavior with the parameters you want.
 	Virtual Vector4 OnProjectileDeflect (Actor Projectile, Int &FailChance, Double &DamFac, Double &VelFac, Vector4 Funnel){Return Funnel;}
 }
 

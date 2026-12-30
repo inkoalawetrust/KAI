@@ -382,19 +382,39 @@ Class KAI_BaseProjectile : FastProjectile
 	
 	Virtual Bool OnActorDeflect (Actor Deflectee)
 	{
-		If (!Deflectee || !bDeflectable || !KAI_Actor(Deflectee))
+		If (!Deflectee || !bDeflectable) //Trivial.
+			Return False;
+		
+		//Look for the deflection system behavior or any of its custom children.
+		KAI_DeflectionSystem Deflector;
+		ForEach (Boink : BehaviorIterator.CreateFrom (Deflectee,'KAI_DeflectionSystem'))
+		{
+			If (Boink)
+			{
+				Deflector = KAI_DeflectionSystem(Boink);
+				If (!KAI_DebugPrintMessages) Break; //If debugging spam is on, we run extra to loudly warn about multiple deflectors instead of silently ignoring them.
+			}
+			
+			If (Boink && Deflector && Boink != Deflector) //Uh oh!
+			{
+				Console.DebugPrintf (DMSG_WARNING,"\c[Yellow]%s(%p).OnActorDeflect: Deflectee %s(%p) has at least two extra Deflection behaviors: %s(%p) and %s(%p)",
+				GetClassName(),Self,Deflectee.GetClassName(),Deflectee,Deflector.GetClassName(),Deflector,Boink.GetClassName(),Boink);
+				Break;
+			}
+		}
+		If (!Deflector) //Not so trivial.
 			Return False;
 		
 		Int RNGesus = Random (0,255); //Precalculate chance for OnProjectileDeflect().
 		
 		//Get parameters.
-		Int Chance = KAI_Actor(Deflectee).DeflectionChance;
-		Double DamFac = KAI_Actor(Deflectee).DeflectDamageFactor;
-		Double VelFac = KAI_Actor(Deflectee).DeflectSlowDownFactor;
-		Vector4 Funnel = KAI_Actor(Deflectee).DeflectionFunnel;
+		Int Chance = Deflector.DeflectionChance;
+		Double DamFac = Deflector.DeflectDamageFactor;
+		Double VelFac = Deflector.DeflectSlowDownFactor;
+		Vector4 Funnel = Deflector.DeflectionFunnel;
 		
 		//Call pre-deflection in case the actor wants to change the deflection behavior. Mainly for having custom deflection chances for different classes.
-		Funnel = KAI_Actor(Deflectee).OnProjectileDeflect(Self,RNGesus,DamFac,VelFac,Funnel);
+		Funnel = Deflector.OnProjectileDeflect(Self,RNGesus,DamFac,VelFac,Funnel);
 		
 		If (RNGesus >= Chance)
 			Return False; //Wah wah

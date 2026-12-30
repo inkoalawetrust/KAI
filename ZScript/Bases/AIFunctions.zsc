@@ -124,6 +124,7 @@ Extend Class KAI_Actor
 	}
 	
 	//TODO: KAI_LookEx() with LookForEnemiesEx() and features like target sorting (distance, threat level, speed, etc). Maybe even built-in voice support... or probably not?
+	//Maybe I could add a function pointer parameter to pass custom search criteria and such?
 	
 	Enum KAIChaseFlags
 	{

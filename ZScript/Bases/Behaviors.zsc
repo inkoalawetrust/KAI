@@ -9,6 +9,7 @@
 //Refactors
 	//Possibly move all the projectile deflection crap (like the deflection properties and OnProjectileDeflect()) on KAI_Actor and KAI_DataToken into a dedicated, optional behavior instead.
 	//Move over the target position tracking into its' own behavior.
+	//IDEA: Turn hazard receiving and shit into a behavior!?
 
 //Base behavior class. Has some QOL stuff and also can be inherited from if you want BehaviorIterators that look for any child of KAI_Behavior to also count your behavior.
 Class KAI_Behavior : Behavior
@@ -247,7 +248,23 @@ Class KAI_HeadlightSystem : KAI_Behavior
 	
 }
 
+/*Deflection behavior for arbitrary actors. If a KAI projectile marked as +DEFLECTABLE hits an Owner with this behavior, it'll use it to determine how it should
+bounce off them, if at all. This works independently of the vanilla reflection flags and such.*/
+/*DOCUMENT: Once this is done, move the documentation I've already written for the deflection properties and OnProjectileDeflect from the KAI_Actor documentation to
+the documentation for this behavior. Since it'll be functionally identical anyway.*/
+Class KAI_DeflectionSystem : KAI_Behavior Abstract
+{
+	Int DeflectionChance; //Chance of deflection, usually between 0-255 or so. With higher values meaning higher chance.
+	Double DeflectDamageFactor; //A multiplier for how much the damage is decreased (or INCREASED) on the owner if a deflection happens.
+	Double DeflectSlowDownFactor; //A multiplier for how much the projectile's speed is reduced (or INCREASED) upon deflection.
+	Vector4 DeflectionFunnel; //The Left/Right and Top/Bottom dimensions of the funnel within which the projectile randomly deflects away.
+	
+	//HACK: The deflection funnel has to be a function return instead of passed by reference because UZDoom is broken and doesn't support that for vectors.
+	Virtual Vector4 OnProjectileDeflect (Actor Projectile, Int &FailChance, Double &DamFac, Double &VelFac, Vector4 Funnel){Return Funnel;}
+}
+
 //Keeps track of how long the owners' target has been out of sight. If they've been out of sight for longer than the specified threshold. Then the owners' target pointer is cleared.
+//CREDIT: Daryn/FDinolfo for fixing SightInterval and also deciding to make LastSeenPos only update periodically. https://github.com/inkoalawetrust/KAI/pull/3
 Class KAI_TargetForgetTimer : KAI_Behavior
 {
 	Int SearchTime; //How long the target can be out of sight before being forgotten.
@@ -285,6 +302,7 @@ Class KAI_TargetForgetTimer : KAI_Behavior
 		}
 		
 		Timer = SearchTime; //NOTE: This does make the timer loop while there's no target but whatever. It resets when there IS one anyway.
+		TargetSeen = False;
 	}
 	
 	Override Void TransferredOwner (Actor OldOwner)

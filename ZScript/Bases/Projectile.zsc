@@ -1,15 +1,6 @@
 //BUG: Bouncing projectiles like grenades seem to get stuck on dead actors with +DONTCORPSE.
 
 //IDEA: Make the deflection chance increase the more a shoot grazes the other actor, target wise.
-//NOTE: This code is kinda mostly made for bullets and other such projectiles, hence the bullet tracer-like code and deflection system. But can be used for fireballs and the likes just fine !
-//The base projectile for KAI actors, it's not necessary to really use this. But it does have some advantages:
-//It's based on FastProjectile, so it can properly move both with fast and slow velocities.
-//Normal projectiles like bouncing and gravity are reimplemented in it, unlike stock FastProjectiles.
-/*It's got a toggleable custom trail system. The default trail spawn code for FastProjectile works for actors faster than normal projectiles.
-But begins Breaking up with truly fast projectiles, this custom trail code doesn't. You can reenable the stock FastProjectile trails.*/
-//It has a deflection function, which makes the projectile deflect like a bullet.
-//It has code that allows you to change the visual pitch of the projectile based on its' actual pitch. Similar to what KAI_BaseTurret allows for on the vehicle base.
-//Has a virtual that is called for each trail spawned, with a pointer to the trail.
 Class KAI_BaseProjectile : FastProjectile
 {
 	Default
@@ -391,20 +382,19 @@ Class KAI_BaseProjectile : FastProjectile
 	
 	Virtual Bool OnActorDeflect (Actor Deflectee)
 	{
-		If (!Deflectee || !bDeflectable || !KAI_Actor(Deflectee) && !Deflectee.FindInventory("KAI_DataToken"))
+		If (!Deflectee || !bDeflectable || !KAI_Actor(Deflectee))
 			Return False;
 		
 		Int RNGesus = Random (0,255); //Precalculate chance for OnProjectileDeflect().
 		
 		//Get parameters.
-		Int Chance = KAI_Actor(Deflectee) ? KAI_Actor(Deflectee).DeflectionChance : KAI_DataToken(Deflectee.FindInventory("KAI_DataToken")).DeflectionChance;
-		Double DamFac = KAI_Actor(Deflectee) ? KAI_Actor(Deflectee).DeflectDamageFactor : KAI_DataToken(Deflectee.FindInventory("KAI_DataToken")).DeflectDamageFactor;
-		Double VelFac = KAI_Actor(Deflectee) ? KAI_Actor(Deflectee).DeflectSlowDownFactor : KAI_DataToken(Deflectee.FindInventory("KAI_DataToken")).DeflectSlowDownFactor;
-		Vector4 Funnel = KAI_Actor(Deflectee) ? KAI_Actor(Deflectee).DeflectionFunnel : KAI_DataToken(Deflectee.FindInventory("KAI_DataToken")).DeflectionFunnel;
+		Int Chance = KAI_Actor(Deflectee).DeflectionChance;
+		Double DamFac = KAI_Actor(Deflectee).DeflectDamageFactor;
+		Double VelFac = KAI_Actor(Deflectee).DeflectSlowDownFactor;
+		Vector4 Funnel = KAI_Actor(Deflectee).DeflectionFunnel;
 		
 		//Call pre-deflection in case the actor wants to change the deflection behavior. Mainly for having custom deflection chances for different classes.
-		If (Deflectee Is "KAI_Actor")
-			Funnel = KAI_Actor(Deflectee).OnProjectileDeflect(Self,RNGesus,DamFac,VelFac,Funnel);
+		Funnel = KAI_Actor(Deflectee).OnProjectileDeflect(Self,RNGesus,DamFac,VelFac,Funnel);
 		
 		If (RNGesus >= Chance)
 			Return False; //Wah wah

@@ -181,6 +181,7 @@ Class KAI_TestCaco : KAI_Creature// Replaces Cacodemon
 	}
 }
 
+//The root of all bugs/evil.
 Class KAI_Actor : Actor Abstract
 {
 	Default
@@ -420,7 +421,7 @@ Class KAI_Actor : Actor Abstract
 		Else If (ThreatHealthCheck(Other,1000) && Other.bReflective && Other.bAimReflect)
 			Return THREAT_VERYDANGEROUS;
 		
-		If (CheckPlayers && Other.Player)
+		If (CheckPlayers && Other.Player) //Player-specific checks.
 		{
 			If (Other.Player.ReadyWeapon) //Weapon checks.
 			{
@@ -1011,6 +1012,7 @@ Class KVT_Base : VisualThinker Abstract
 //Adding optional KAI support to your mod without turning your actors into KAI NPCs. And also without needing to make a compatibility patch, or getting startup errors without the library loaded.
 /*Making something like an event handler addon that gives specific NPCs tokens with hardcoded threat levels. Like for example giving all Pain Elementals this token,
 to specify that Elementals are THREAT_DANGEROUS instead of THREAT_ABOVENORMAL, due to their constant spamming of tanky Lost Souls.*/
+//HACK: HAAAAAAAAAAAAAAAAAAAAAAAX!!!!!!!!!!!!!!!!!
 Class KAI_DataToken : Inventory
 {
 	Default
@@ -1091,13 +1093,6 @@ Class KAI_DataToken : Inventory
 							//as moving with momentum by the target prediction code.
 	Array <KAI_NPCGroup> Groups; //The groups this non-KAI NPC is in.
 	Array <HazardInfo> Hazards; //The hazards that are in range of the tokens' owner.
-	
-	//Deflection parameters
-	//TODO: URGENT: Okay you know what, maybe all the deflection stuff SHOULD be a behavior that KAI_BaseProjectiles check for! In fact, THIS SHOULD JUST BE A BEHAVIOR, PERIOD.
-	Int DeflectionChance;
-	Double DeflectDamageFactor;
-	Double DeflectSlowDownFactor;
-	Vector4 DeflectionFunnel;
 }
 
 //Used by the KAI_GetThreatLevel command, and also by the group management code to powerscale group members.

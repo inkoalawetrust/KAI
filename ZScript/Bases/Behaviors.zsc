@@ -7,9 +7,9 @@
 	//Footstep behavior, including terrain splashing.
 	//Make the locational damage outlined in the root ZScript file into a behavior too probably lol.
 //Refactors
-	//Possibly move all the projectile deflection crap (like the deflection properties and OnProjectileDeflect()) on KAI_Actor and KAI_DataToken into a dedicated, optional behavior instead.
 	//Move over the target position tracking into its' own behavior.
-	//IDEA: Turn hazard receiving and shit into a behavior!?
+	/*IDEA: Turn hazard receiving and shit into a behavior!? Maybe too ambitions with how caked in that logic is by now. Might be better to just stick to having a
+	hazard receiver behavior for non-KAI_Actors, and keep the rest caked into KAI_Actor*/
 
 //Base behavior class. Has some QOL stuff and also can be inherited from if you want BehaviorIterators that look for any child of KAI_Behavior to also count your behavior.
 Class KAI_Behavior : Behavior
@@ -250,8 +250,6 @@ Class KAI_HeadlightSystem : KAI_Behavior
 
 /*Deflection behavior for arbitrary actors. If a KAI projectile marked as +DEFLECTABLE hits an Owner with this behavior, it'll use it to determine how it should
 bounce off them, if at all. This works independently of the vanilla reflection flags and such.*/
-/*DOCUMENT: Once this is done, move the documentation I've already written for the deflection properties and OnProjectileDeflect from the KAI_Actor documentation to
-the documentation for this behavior. Since it'll be functionally identical anyway.*/
 Class KAI_DeflectionSystem : KAI_Behavior
 {
 	Int DeflectionChance; //Chance of deflection, usually between 0-255 or so. With higher values meaning higher chance.
@@ -430,4 +428,139 @@ Class KAI_GroundImpactBehavior : KAI_Behavior Abstract //NOTE: The abstract keyw
 	//ImpactVel: How fast did the impact occur?
 	//InTheWay: If the vehicle was/is to be stopped by an actor or more below its' hitbox, who are they?
 	Virtual Void OnGroundImpact (Double ImpactVel, Array<Actor> InTheWay){}
+}
+
+//TODO: This probably needs some way to prevent multiple listeners through inheritance, but I'm not sure if marking it as Final is a good idea.
+Class KAI_HazardListener : KAI_Behavior
+{
+	Array <HazardInfo> Hazards;
+	UInt CleanInterval; //How often the behavior checks to clear invalid or out of range hazards. 0 = Never
+	
+	Override Void Initialize()
+	{
+		Super.Initialize();
+		
+		CleanInterval = (GameTicRate/2);
+	}
+	
+	Override Void Tick()
+	{
+		Super.Tick();
+		If (!Owner) Return;
+		
+		//Update hazard list every X tics, removing entries that are by now out of range.
+		If (!(CleanInterval == 0) && !IsDead(Owner) && GetAge() % CleanInterval == 0)
+		{
+			For (Int I = Hazards.Size()-1; I >= 0; I--)
+			{
+				HazardInfo CurHaz = Hazards[I];
+				//Remove hazards that are out of range, or that are actor-type hazards but have no actual source actor (i.e the source actor has been deleted).
+				If (!InHazardRange(CurHaz) || CurHaz.Type == HazardInfo.HAZARD_ACTOR && !CurHaz.Origin)
+					Hazards.Delete(I);
+			}
+		}
+	}
+	
+	//Check if the owner is in range of the specified hazard. Either the origin actor, position, or sector.
+	Bool InHazardRange (HazardInfo Hazard)
+	{
+		If (!Hazard || !Owner)
+			Return False;
+		
+		//No range specified for point hazard, or there's no valid position, or a sector hazard is not on any sector.
+		If (!(Hazard.Flags & HazardInfo.HAZ_SECTOR) && Hazard.Range <= 0 || !Hazard.Origin && KAI_Math.IsEmptyVector3 (Hazard.Position))
+			Return False;
+		
+		Sector PointSec = Level.PointInSector (Hazard.Position.XY);
+		
+		//Sector hazard not actually on a sector.
+		If (Hazard.Flags & HazardInfo.HAZ_SECTOR && !PointSec)
+			Return False;
+		
+		If (Hazard.Flags & HazardInfo.HAZ_SECTOR && Owner.CurSector == PointSec)
+			Return True;
+		
+		If (Hazard.Origin && Owner.Distance3DSquared (Hazard.Origin) < Hazard.Range*Hazard.Range || Level.Vec3Diff (Hazard.Position,Owner.Pos).Length() < Hazard.Range) //In range.
+			Return True;
+		
+		Return False;
+	}
+	
+	//Get the distance to a hazard.
+	//MAYDO: If it's a sector hazard but the owner is outside of its' sector, maybe fire a LineTracer that only stops once it crosses the hazard sector ?
+	Double GetHazardDistance (HazardInfo Hazard)
+	{
+		If (!Hazard) Return -1;
+		
+		//This is a sector hazard and you share the same sector, so it's right on you.
+		If (Hazard.Flags & HazardInfo.HAZ_SECTOR && Owner.CurSector == Level.PointInSector (Hazard.Position.XY))
+			Return 0;
+		
+		//No origin and the position vector isn't empty, get distance to vector.
+		If (!Hazard.Origin && !KAI_Math.IsEmptyVector3 (Hazard.Position))
+			Return Level.Vec3Diff (Owner.Pos,Hazard.Position).Length();
+		
+		//We have an Origin, just do Distance3D().
+		If (Hazard.Origin)
+			Return Owner.Distance3D (Hazard.Origin);
+		
+		Return 0;
+	}
+	
+	//Get the origin position of a hazard.
+	Vector3 GetHazardOriginPos (HazardInfo Hazard, Bool AttackerIsOrigin = False)
+	{
+		If (!Hazard) Return (Double.NaN, Double.NaN, Double.NaN);
+		
+		If (Hazard.Origin && (!AttackerIsOrigin || Hazard.Type != HazardInfo.HAZARD_ATTACK)) //Get the origin actors' position, unless it's an attack hazard.
+			Return Hazard.Origin.Pos;
+		
+		Return Hazard.Position;
+	}
+	
+	HazardInfo GetNearestHazard (Array<HazardInfo> HazardList)
+	{
+		Double ClosestDist = INT.MAX;
+		HazardInfo Closest;
+		
+		ForEach (CurHaz : HazardList)
+		{
+			If (CurHaz)
+			{
+				If (CurHaz.Flags & HazardInfo.HAZ_SECTOR) //The first hazard found in the same sector as you is the closest.
+					Return CurHaz;
+				
+				Double Dist = GetHazardDistance (CurHaz);
+				If (Dist < ClosestDist)
+				{
+					ClosestDist = Dist;
+					Closest = CurHaz;
+				}
+			}
+		}
+		
+		Return Closest;
+	}
+	
+	//Outerversal hazards.
+	HazardInfo GetStrongestHazard (Array<HazardInfo> HazardList)
+	{
+		Int StrongestHaz = HazardInfo.HAZARD_HARMLESS;
+		HazardInfo Strongest;
+		
+		ForEach (CurHaz : HazardList)
+		{
+			If (CurHaz)
+			{
+				Int Strength = CurHaz.Level;
+				If (Strength > StrongestHaz)
+				{
+					StrongestHaz = Strength;
+					Strongest = CurHaz;
+				}
+			}
+		}
+		
+		Return Strongest;
+	}
 }

@@ -130,7 +130,7 @@ Extend Class KAI_Actor
 	{
 		KAIC_FRIENDSIDLE	= 1 << 0, //Basically the opposite of CHF_DONTIDLE. Friendly KAI monsters will ALSO idle like monsters do when they have nothing to chase.
 		KAIC_ZIGZAG			= 1 << 1, //Zig-zag on your way to the target. Passed to KAI_MoveTowards().
-		KAIC_IGNOREHAZARDS	= 1 << 2, //Don't avoid hazards regardless of bAvoidHazards.
+		KAIC_IGNOREHAZARDS	= 1 << 2, //Don't avoid hazards for this call even if bAvoidHazards is on.
 	}
 	
 	//IDEA: Actually integrate some KAI features into this generic function, whatever I CAN reasonably integrate into one function.
@@ -225,6 +225,8 @@ Extend Class KAI_Actor
 			If (bAvoidHazards && !(Flags & KAIC_IGNOREHAZARDS))
 			{
 				Int KMAFlags = Extra.KMAFlags; If (!(KMT & KMT_3D)) KMAFlags |= KMA_STRAIGHT;
+				KAI_HazardListener Listener = KAI_HazardListener(FindBehavior('KAI_HazardListener'));
+				
 				//Run from generic harmful sectors. Takes precedence.
 				If (IsHarmfulSector (CurSector,Self))
 				{
@@ -235,11 +237,11 @@ Extend Class KAI_Actor
 					MovedAlready = True;
 				}
 				//And also from KAI hazard areas.
-				Else If (Hazards.Size())
+				Else If (Listener && Listener.Hazards.Size())
 				{
 					KMT &= ~KMT_ZIGZAG; KMT &= ~KMT_CHASEGOAL; //Don't zigzag or chase your goal when retreating.
-					Vector3 HazPos = GetHazardOriginPos (GetNearestHazard(Hazards));
-					Speed *= 2;
+					Vector3 HazPos = Listener.GetHazardOriginPos (Listener.GetNearestHazard(Listener.Hazards));
+					Speed *= 2; //MAYDO: Make this a parameter, and one also used for sector hazard avoidance?
 					KAI_MoveAway (Null,Extra.Attempts,Extra.RunRad,Extra.MaxSteps,Extra.DetourFactor,Extra.AngleLimit,Flags,KMT,KMAFlags,HazPos,extraparams:Extra);
 					Speed /= 2;
 					If (!KAI_Math.IsEmptyVector3(HazPos)) MovedAlready = True;
@@ -247,7 +249,7 @@ Extend Class KAI_Actor
 				If (MovedAlready)
 				{
 					MissileChanceMult = 4; //Busy trying to live.
-					//Yap about hazards.
+					//Yap about hazards, both sector and KAI.
 					If (Yapper && Random (0,255) < 2 && !IsActorPlayingSound (CHAN_VOICE))
 						SayVoiceLine (VOICE_HAZARD,Yapper);
 				}
@@ -1154,7 +1156,7 @@ Extend Class KAI_Actor
 		Actor SightTarget = Other;
 		
 		//Check if the flying NPC could potentially hide at its' ceiling or floor height. If both have no LOS to the target (And are close enough), then whichever is closest.
-		If (ExtraParams.KMAHidePlaneDist && SightTarget.CheckSight(Self,SF_IGNOREWATERBOUNDARY))
+		If (ExtraParams.KMAHidePlaneDist && SightTarget && SightTarget.CheckSight(Self,SF_IGNOREWATERBOUNDARY))
 		{
 			Double Dist = Abs(ExtraParams.KMAHidePlaneDist);
 			Double RealZ = Pos.Z;

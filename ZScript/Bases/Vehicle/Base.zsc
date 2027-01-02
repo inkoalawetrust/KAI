@@ -155,7 +155,6 @@ Class KAI_BaseVehicle : KAI_Actor Abstract
 	Const DEFAULT_SEEDISTANCE = 8192; //The default sight distance.
 	
 	//AI variables
-	HazardInfo StrongestHazard; //The strongest hazard currently in range, if any.
 	Actor NearestEnemy; //The enemy closest to the vehicle, if any.
 	State RetreatState; //The state the vehicle enters when retreating.
 	

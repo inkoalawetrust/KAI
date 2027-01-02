@@ -258,6 +258,8 @@ Extend Class KAI_BaseVehicle
 	//FollowDist: The minimum distance the vehicle must have from its' friend player (If friendly) before it stops following them. To prevent dogpiling. Also works with vehicles following other actors.
 	//MoveParams: A struct that can pass detailed parameters for KAI_MoveTowards/Away. For the ChaseFlags and AngleLimit params, use the ChaseFlags and TurnRadius properties.
 	//MinHazard: The minimum level that a hazard needs to trigger the vehicles' retreat, picks the strongest hazard in range of the vehicle, turned of if the level is harmless (Default) or the actor doesn't use bAvoidHazards.
+	//TODO: If I'm seriously gonna keep this in KAI. Add avoid harmful sectors through IsHarmfulSector() too, like KAI_Chase() does!
+	//FIXME: Driving away from KAI hazards just doesn't work when following someone as a friendly NPC instead of chasing them as an enemy.
 	Void KAI_LandVehicleChase (StateLabel WaitState = Null, Int Flags = 0, Int ChaseFlags = 0, Double TurnRadius = 10, Double FollowDist = 384, KAIMoveParams MoveParams = Null, Int MinHazard = HazardInfo.HAZARD_HARMLESS)
 	{
 		//No detailed movement parameters, use defaults
@@ -314,9 +316,11 @@ Extend Class KAI_BaseVehicle
 		
 		FollowPlayerControl (FollowDist); //Handle turning on bDontFollowPlayers if you are too close to your friendplayer.
 		
-		If (bAvoidHazards && MinHazard != HazardInfo.HAZARD_HARMLESS)
+		KAI_HazardListener Listener;
+		HazardInfo StrongestHazard;
+		If (bAvoidHazards && MinHazard != HazardInfo.HAZARD_HARMLESS && (Listener = KAI_HazardListener(FindBehavior('KAI_HazardListener'))) )
 		{
-			StrongestHazard = GetStrongestHazard(Hazards);
+			StrongestHazard = Listener.GetStrongestHazard(Listener.Hazards);
 			If (StrongestHazard && StrongestHazard.Level < MinHazard) StrongestHazard = Null; //Hazard seller, I need your strongest hazards.
 		}
 		/*If (!(IsPatrolling(Self) && bChaseGoal))*/ NearestEnemy = FindNearestEnemy (RetreatRange);
@@ -328,7 +332,7 @@ Extend Class KAI_BaseVehicle
 			If (!(IsPatrolling(Self) && bChaseGoal) && StrongestHazard)
 			{
 				If (!(Flags & LVC_USERETREATSTATE && RetreatState))
-					KAI_MoveAway (Null,MoveParams.Attempts,MoveParams.RunRad,MoveParams.MaxSteps,0.5,TurnRadius,ChaseFlags,targpos:GetHazardOriginPos(StrongestHazard)); //Keep your distance.
+					KAI_MoveAway (Null,MoveParams.Attempts,MoveParams.RunRad,MoveParams.MaxSteps,0.5,TurnRadius,ChaseFlags,targpos:Listener.GetHazardOriginPos(StrongestHazard)); //Keep your distance.
 				Else
 					SetState (RetreatState);
 				MovedAlready = True;

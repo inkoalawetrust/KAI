@@ -1,4 +1,5 @@
 //Has to be a class because ZScript is shit and can't handle struct arrays.
+//MAYDO: Some basic support (like a built in string parse method) for custom data carrying tags like "PropertyTag:123,"?
 Class HazardInfo
 {
 	Mixin KAI_CheckFunctions;
@@ -82,7 +83,23 @@ Class HazardInfo
 		If (!Other || !Hazard || IsDead (Other))
 			Return False;
 		
-		KAI_DataToken Token; //If this isn't null, we're dealing with a non-KAI_Actor that has a token we can give the hazard to.
+		//MAYDO, URGENT: If I decide this behavior should be inheritable, switch this for a BehaviorIterator.
+		KAI_HazardListener Ear = KAI_HazardListener(Other.FindBehavior('KAI_HazardListener'));
+		
+		If (!Ear)
+			Return False;
+		
+		//We already have this sort of hazard.
+		ForEach (CurHaz : Ear.Hazards)
+		{
+			If (AreHazardsIdentical (Hazard, CurHaz))
+				Return False;
+		}
+		
+		Ear.Hazards.Push(Hazard);
+		Return True;
+		
+		/*KAI_DataToken Token; //If this isn't null, we're dealing with a non-KAI_Actor that has a token we can give the hazard to.
 		If (!(Other Is "KAI_Actor") &&
 		//AND you also don't have a KAI_DataToken.
 		! (Token = KAI_DataToken(Other.FindInventory ("KAI_DataToken"))) )
@@ -118,11 +135,11 @@ Class HazardInfo
 			KAI_Actor(Other).Hazards.Push(Hazard);
 		Else
 			Token.Hazards.Push(Hazard);
-		Return True;
+		Return True;*/
 	}
 	
 	//Are Haz1 and Haz2 identical ? Used to prevent hazard emitters from spamming giving entries.
-	//BUG: Currently this does not check for identical custom tags. Since I'm not sure how to check if two arrays have identical string elements.
+	//BUG, FIXME: Currently this does not check for identical custom tags. Since I'm not sure how to check if two arrays have identical string elements.
 	Static Bool AreHazardsIdentical (HazardInfo Haz1, HazardInfo Haz2)
 	{
 		If (!Haz1 || !Haz2)
@@ -212,6 +229,7 @@ Class HazardInfo
 }
 
 //Hazard-specific NPC code.
+//TODO: We probably can't just make the hazard logic fully behavior-ized. But at least move GetHazardOriginPos and GetNearest/Strongest hazard to HazardInfo.
 Extend Class KAI_Actor
 {
 	//Check if the NPC is in range of the specified hazard. Either the origin actor, position, or sector.
